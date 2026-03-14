@@ -1,0 +1,75 @@
+"use client";
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+
+interface VideoSnippet {
+  id: { videoId: string };
+  snippet: {
+    title: string;
+    channelTitle: string;
+    thumbnails: {
+      high: { url: string };
+      medium: { url: string };
+    };
+  };
+}
+
+export default function VideoGrid({ query }: { query: string }) {
+  const [videos, setVideos] = useState<VideoSnippet[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/search?q=${encodeURIComponent(query)}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.items) {
+          setVideos(data.items.filter((item: any) => item.id?.videoId));
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [query]);
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {[...Array(12)].map((_, i) => (
+          <div key={i} className="animate-pulse flex flex-col gap-3">
+            <div className="bg-surface w-full aspect-video rounded-xl"></div>
+            <div className="h-4 bg-surface rounded w-3/4"></div>
+            <div className="h-4 bg-surface rounded w-1/2"></div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (videos.length === 0) {
+    return <div className="text-foreground/50 py-10 text-center">No results found for "{query}".</div>;
+  }
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {videos.map(video => (
+        <Link href={`/watch?v=${video.id.videoId}&q=${encodeURIComponent(query)}`} key={video.id.videoId} className="group flex flex-col gap-3 cursor-pointer">
+          <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-surface">
+            <img 
+              src={video.snippet.thumbnails.high?.url || video.snippet.thumbnails.medium?.url} 
+              alt={video.snippet.title}
+              className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
+            />
+          </div>
+          <div className="flex flex-col">
+            <h3 className="font-medium text-foreground line-clamp-2 leading-snug group-hover:text-primary transition-colors">
+              {video.snippet.title}
+            </h3>
+            <span className="text-sm text-foreground/60 mt-1">
+              {video.snippet.channelTitle}
+            </span>
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
