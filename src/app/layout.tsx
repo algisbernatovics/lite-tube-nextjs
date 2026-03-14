@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
-import Sidebar from '@/components/Sidebar';
-import Navbar from '@/components/Navbar';
+import AppLayout from '@/components/AppLayout';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -19,13 +18,9 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className={`${inter.className} flex h-screen overflow-hidden`}>
-        <Sidebar />
-        <div className="flex-1 flex flex-col h-full overflow-hidden">
-          <Navbar />
-          <main className="flex-1 overflow-y-auto bg-background p-4 md:p-6 pb-24">
-            {children}
-          </main>
-        </div>
+        <AppLayout>
+          {children}
+        </AppLayout>
       </body>
     </html>
   );
