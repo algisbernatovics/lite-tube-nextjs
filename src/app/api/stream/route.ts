@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { spawn } from 'child_process';
+import ytdl from '@distube/ytdl-core';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -12,36 +12,28 @@ export async function GET(request: Request) {
   try {
     const videoUrl = `https://www.youtube.com/watch?v=${id}`;
 
-    // Get format info to set headers correctly
-    // We request the best video+audio combined format, or fallback to something yt-dlp muxes on the fly
-    // Note: Streaming muxed via stdout from yt-dlp directly is supported using `-o -`
-    
-    // Force standard MP4 combined formats (18 = 360p, 22 = 720p) which are guaranteed
-    // to have both Audio and Video natively muxed by YouTube without needing FFmpeg.
-    const ytDlpProcess = spawn('yt-dlp', [
-      '-f', '22/18/best[ext=mp4]',
-      '-o', '-',
-      '--quiet',
-      '--no-warnings',
-      videoUrl
-    ]);
+    // ytdl-core streams video+audio natively muxed by YouTube 
+    // Format 22 (720p) or 18 (360p) generally support muxed outputs 
+    const ytStream = ytdl(videoUrl, {
+      quality: 'highest',
+      filter: 'audioandvideo',
+    });
 
     const readable = new ReadableStream({
       start(controller) {
-        ytDlpProcess.stdout.on('data', (chunk) => {
+        ytStream.on('data', (chunk) => {
            try { controller.enqueue(chunk); } catch(e){}
         });
-        ytDlpProcess.stderr.on('data', (err) => console.error('yt-dlp stderr:', err.toString()));
-        ytDlpProcess.on('close', () => {
+        ytStream.on('end', () => {
            try { controller.close() } catch(e){}
         });
-        ytDlpProcess.on('error', (err) => {
-          console.error('yt-dlp stream error:', err);
+        ytStream.on('error', (err) => {
+          console.error('ytdl-core stream error:', err);
           try { controller.error(err) } catch(e){}
         });
       },
       cancel() {
-        ytDlpProcess.kill('SIGTERM');
+        ytStream.destroy();
       }
     });
 

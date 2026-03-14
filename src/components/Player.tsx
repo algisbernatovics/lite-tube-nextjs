@@ -1,38 +1,32 @@
 "use client";
 
-import { useRef, useEffect } from 'react';
+import YouTube, { YouTubeProps } from 'react-youtube';
 
 export default function Player({ videoId, onEnded }: { videoId: string, onEnded?: () => void }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+  
+  const onReady: YouTubeProps['onReady'] = (event) => {
+    event.target.playVideo();
+  };
 
-  useEffect(() => {
-    // Reset video on change
-    if (videoRef.current) {
-      videoRef.current.load();
-      
-      const playPromise = videoRef.current.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(e => {
-          if (e.name !== 'AbortError') {
-            console.error("Auto-play blocked by browser:", e);
-          }
-        });
-      }
-    }
-  }, [videoId]);
+  const opts: YouTubeProps['opts'] = {
+    width: '100%',
+    height: '100%',
+    playerVars: {
+      autoplay: 1,
+      rel: 0,
+      modestbranding: 1
+    },
+  };
 
   return (
-    <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden relative shadow-2xl ring-1 ring-border group">
-      <video
-        ref={videoRef}
-        controls
-        autoPlay
-        onEnded={onEnded}
-        className="w-full h-full object-contain outline-none"
-        src={`/api/stream?id=${videoId}`}
-      >
-        Your browser does not support the video tag.
-      </video>
+    <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden relative shadow-2xl ring-1 ring-border group [&>div]:w-full [&>div]:h-full [&_iframe]:w-full [&_iframe]:h-full">
+      <YouTube 
+         videoId={videoId} 
+         opts={opts} 
+         onReady={onReady}
+         onEnd={onEnded}
+         className="w-full h-full"
+      />
     </div>
   );
 }
