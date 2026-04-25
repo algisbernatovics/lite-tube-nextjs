@@ -73,6 +73,7 @@ export default function Player({
     host: 'https://www.youtube-nocookie.com',
     playerVars: {
       autoplay: 1,
+      controls: 0,
       rel: 0,
       modestbranding: 1,
       playsinline: 1,
