@@ -70,10 +70,12 @@ export default function Player({
   const opts: YouTubeProps['opts'] = {
     width: '100%',
     height: '100%',
+    host: 'https://www.youtube-nocookie.com',
     playerVars: {
       autoplay: 1,
       rel: 0,
-      modestbranding: 1
+      modestbranding: 1,
+      playsinline: 1,
     },
   };
 
