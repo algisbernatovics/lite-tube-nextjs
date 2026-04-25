@@ -3,9 +3,14 @@
 import YouTube, { YouTubeProps } from 'react-youtube';
 
 export default function Player({ videoId, onEnded }: { videoId: string, onEnded?: () => void }) {
-  
   const onReady: YouTubeProps['onReady'] = (event) => {
     event.target.playVideo();
+  };
+
+  const onStateChange: YouTubeProps['onStateChange'] = (event) => {
+    if (event.data === 0) {
+      onEnded?.();
+    }
   };
 
   const opts: YouTubeProps['opts'] = {
@@ -25,6 +30,7 @@ export default function Player({ videoId, onEnded }: { videoId: string, onEnded?
          opts={opts} 
          onReady={onReady}
          onEnd={onEnded}
+         onStateChange={onStateChange}
          className="w-full h-full"
       />
     </div>

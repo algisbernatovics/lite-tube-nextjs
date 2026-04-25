@@ -36,6 +36,7 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
   const [video, setVideo] = useState<WatchVideo | null>(null);
   const [loading, setLoading] = useState(true);
   const [shareStatus, setShareStatus] = useState('');
+  const [playlistIds, setPlaylistIds] = useState<string[]>([]);
   const { toggleFavorite, isFavorite } = useFavorites();
   const router = useRouter();
 
@@ -48,25 +49,53 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
       .finally(() => setLoading(false));
   }, [videoId]);
 
-  const handleEnded = async () => {
-    // Implement auto-play next logic
-    if (query) {
-      try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-        const data: SearchResponse = await res.json();
-        if (data.items) {
-          const index = data.items.findIndex(item => item.id?.videoId === videoId);
-          if (index !== -1 && index + 1 < data.items.length) {
-            const nextVideoId = data.items[index + 1]?.id?.videoId;
-            if (nextVideoId) {
-              router.push(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
-            }
-          }
-        }
-      } catch (e) {
-        console.error("Auto-play failed", e);
-      }
+  useEffect(() => {
+    if (!query) {
+      return;
     }
+
+    let cancelled = false;
+
+    fetch(`/api/search?q=${encodeURIComponent(query)}`)
+      .then(res => res.json())
+      .then((data: SearchResponse) => {
+        if (cancelled || !data.items) {
+          return;
+        }
+
+        const ids = data.items
+          .map(item => item.id?.videoId)
+          .filter((id): id is string => Boolean(id));
+
+        setPlaylistIds(ids);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPlaylistIds([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [query]);
+
+  const handleEnded = async () => {
+    if (!query || playlistIds.length === 0) {
+      return;
+    }
+
+    const index = playlistIds.indexOf(videoId);
+    const nextVideoId =
+      index >= 0
+        ? playlistIds[index + 1]
+        : playlistIds.find(id => id !== videoId);
+
+    if (!nextVideoId) {
+      return;
+    }
+
+    router.push(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
   };
 
   const handleShare = async () => {
