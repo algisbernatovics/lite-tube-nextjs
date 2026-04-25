@@ -10,8 +10,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       <Navbar onMenuClick={() => setIsMobileMenuOpen(true)} />
-
-      <Sidebar isMobileOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
       
       {isMobileMenuOpen && (
         <div 
@@ -21,6 +19,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
+        <Sidebar isMobileOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
+
         <main className="flex-1 overflow-y-auto bg-background p-4 md:p-6 pb-24 relative">
           {children}
         </main>
