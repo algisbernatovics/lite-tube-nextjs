@@ -18,8 +18,8 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background">
-      <div className="flex h-16 items-center gap-3 px-4 md:px-6">
-        <div className="flex min-w-0 items-center gap-2 md:w-56">
+      <div className="grid h-16 grid-cols-[56px_1fr] items-center gap-3 px-4 md:grid-cols-[56px_1fr_56px] md:px-6">
+        <div className="flex items-center">
           <button 
             onClick={onMenuClick}
             className="md:hidden p-2 text-foreground/80 hover:text-foreground transition-colors"
@@ -27,10 +27,11 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           >
             <Menu className="w-6 h-6" />
           </button>
-          <Brand compact />
         </div>
 
-        <div className="flex flex-1 items-center justify-center">
+        <div className="flex min-w-0 items-center justify-center gap-4">
+          <div className="hidden md:block md:w-[160px]" />
+          <Brand compact />
           <form
             onSubmit={handleSearch}
             className="hidden w-full max-w-[520px] items-center overflow-hidden rounded-full border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 md:flex"
@@ -55,7 +56,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           </form>
         </div>
 
-        <div className="flex items-center justify-end md:w-56">
+        <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={() => {
