@@ -1,16 +1,13 @@
 "use client";
 
-import type { ReactNode } from 'react';
 import YouTube, { YouTubeProps } from 'react-youtube';
 
 export default function Player({
   videoId,
   onEnded,
-  overlay,
 }: {
   videoId: string;
   onEnded?: () => void;
-  overlay?: ReactNode;
 }) {
   const onReady: YouTubeProps['onReady'] = (event) => {
     event.target.playVideo();
@@ -41,7 +38,6 @@ export default function Player({
          onStateChange={onStateChange}
          className="w-full h-full"
       />
-      {overlay ? <div className="absolute inset-0 z-10">{overlay}</div> : null}
     </div>
   );
 }
