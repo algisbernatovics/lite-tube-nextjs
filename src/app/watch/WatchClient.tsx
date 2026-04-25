@@ -80,22 +80,34 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
     };
   }, [query]);
 
-  const handleEnded = async () => {
+  const nextVideoId = (() => {
     if (!query || playlistIds.length === 0) {
-      return;
+      return null;
     }
 
     const index = playlistIds.indexOf(videoId);
-    const nextVideoId =
-      index >= 0
-        ? playlistIds[index + 1]
-        : playlistIds.find(id => id !== videoId);
 
-    if (!nextVideoId) {
+    if (index >= 0) {
+      return playlistIds[index + 1] ?? null;
+    }
+
+    return playlistIds.find(id => id !== videoId) ?? null;
+  })();
+
+  useEffect(() => {
+    if (!query || !nextVideoId) {
       return;
     }
 
-    router.push(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
+    router.prefetch(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
+  }, [nextVideoId, query, router]);
+
+  const handleEnded = async () => {
+    if (!query || !nextVideoId) {
+      return;
+    }
+
+    router.replace(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
   };
 
   const handleShare = async () => {

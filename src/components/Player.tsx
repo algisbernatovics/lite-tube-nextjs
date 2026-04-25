@@ -29,7 +29,6 @@ export default function Player({ videoId, onEnded }: { videoId: string, onEnded?
          videoId={videoId} 
          opts={opts} 
          onReady={onReady}
-         onEnd={onEnded}
          onStateChange={onStateChange}
          className="w-full h-full"
       />
