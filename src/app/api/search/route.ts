@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import axios from 'axios';
 import { searchVideos } from '@/lib/youtube';
 
 export async function GET(request: Request) {
@@ -15,6 +16,34 @@ export async function GET(request: Request) {
     return NextResponse.json(response.data);
   } catch (error) {
     console.error('YouTube API Search Error:', error);
-    return NextResponse.json({ error: 'Failed to fetch search results' }, { status: 500 });
+
+    if (axios.isAxiosError(error)) {
+      const rawResponse =
+        typeof error.response?.data === 'string'
+          ? error.response.data
+          : JSON.stringify(error.response?.data ?? null, null, 2);
+
+      return NextResponse.json(
+        {
+          error: 'Failed to fetch search results',
+          debug: {
+            message: error.message,
+            upstreamStatus: error.response?.status ?? null,
+            rawResponse,
+          },
+        },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        error: error instanceof Error ? error.message : 'Failed to fetch search results',
+        debug: {
+          rawResponse: String(error),
+        },
+      },
+      { status: 500 }
+    );
   }
 }

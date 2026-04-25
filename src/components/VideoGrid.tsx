@@ -30,17 +30,31 @@ interface VideoSnippet {
 
 interface SearchResponse {
   items?: SearchApiItem[];
+  error?: string;
+  debug?: {
+    message?: string;
+    upstreamStatus?: number | null;
+    rawResponse?: string;
+  };
 }
 
 export default function VideoGrid({ query }: { query: string }) {
   const [videos, setVideos] = useState<VideoSnippet[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<SearchResponse['debug'] | null>(null);
 
   useEffect(() => {
     fetch(`/api/search?q=${encodeURIComponent(query)}`)
       .then(res => res.json())
       .then((data: SearchResponse) => {
+        if (data.error) {
+          setVideos([]);
+          setError(data.debug ?? { message: data.error });
+          return;
+        }
+
         if (data.items) {
+          setError(null);
           setVideos(
             data.items.filter((item): item is VideoSnippet => typeof item.id?.videoId === 'string')
           );
@@ -59,6 +73,25 @@ export default function VideoGrid({ query }: { query: string }) {
             <div className="h-4 bg-surface rounded w-1/2"></div>
           </div>
         ))}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-2xl border border-primary/30 bg-surface p-5 text-left">
+        <p className="text-sm font-semibold text-primary">Search failed</p>
+        {error.message ? (
+          <p className="mt-2 text-sm text-foreground/70">{error.message}</p>
+        ) : null}
+        {typeof error.upstreamStatus === 'number' ? (
+          <p className="mt-1 text-sm text-foreground/60">Upstream status: {error.upstreamStatus}</p>
+        ) : null}
+        {error.rawResponse ? (
+          <pre className="mt-4 max-h-96 overflow-auto rounded-xl bg-background p-4 text-xs text-foreground/75 whitespace-pre-wrap break-words">
+            {error.rawResponse}
+          </pre>
+        ) : null}
       </div>
     );
   }
