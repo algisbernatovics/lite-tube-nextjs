@@ -12,19 +12,19 @@ export default function Brand({ onClick, compact = false }: BrandProps) {
     <Link
       href="/"
       onClick={onClick}
-      className={`flex items-center gap-3 transition-opacity hover:opacity-90 ${compact ? 'gap-2.5' : ''}`}
+      className={`flex items-center gap-3 transition-opacity hover:opacity-90 ${compact ? 'gap-2' : ''}`}
       aria-label="LiteTube home"
     >
       <span
         className={`relative flex items-center justify-center overflow-hidden rounded-2xl bg-primary shadow-[0_8px_24px_rgba(255,42,42,0.28)] ${
-          compact ? 'h-9 w-9' : 'h-10 w-10'
+          compact ? 'h-8 w-8' : 'h-10 w-10'
         }`}
       >
         <span className="absolute inset-[2px] rounded-[14px] bg-[linear-gradient(145deg,#ff6a4d_0%,#ff2a2a_55%,#b70f21_100%)]" />
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
-          className={`relative z-10 text-white ${compact ? 'h-4.5 w-4.5' : 'h-5 w-5'}`}
+          className={`relative z-10 text-white ${compact ? 'h-4 w-4' : 'h-5 w-5'}`}
           fill="none"
         >
           <path
@@ -41,7 +41,7 @@ export default function Brand({ onClick, compact = false }: BrandProps) {
           />
         </svg>
       </span>
-      <span className={`font-bold tracking-[0.01em] text-foreground ${compact ? 'text-lg' : 'text-xl'}`}>
+      <span className={`font-bold tracking-[0.01em] text-foreground ${compact ? 'text-base' : 'text-xl'}`}>
         LiteTube
       </span>
     </Link>
