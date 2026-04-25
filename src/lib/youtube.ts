@@ -109,8 +109,8 @@ async function fetchHtml(url: string, params: Record<string, string>) {
 async function scrapeSearchVideos(query: string): Promise<YoutubeApiResponse<{ items: SearchResultItem[] }>> {
   const html = await fetchHtml('https://www.youtube.com/results', { search_query: query });
   const data =
-    extractJson(html, /var ytInitialData = (\{.*?\});/s) ||
-    extractJson(html, /ytInitialData\s*=\s*(\{.*?\});/s);
+    extractJson(html, /var ytInitialData = (\{[\s\S]*?\});/) ||
+    extractJson(html, /ytInitialData\s*=\s*(\{[\s\S]*?\});/);
 
   if (!data) {
     throw new Error('Unable to parse YouTube search results');
@@ -145,7 +145,7 @@ async function scrapeSearchVideos(query: string): Promise<YoutubeApiResponse<{ i
         },
       };
     })
-    .filter((item): item is SearchResultItem => Boolean(item))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
     .slice(0, 20);
 
   return { data: { items } };
