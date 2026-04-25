@@ -17,7 +17,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background">
-      <div className="grid h-16 grid-cols-[1fr_auto] items-center gap-4 px-4 md:grid-cols-[220px_1fr_56px] md:px-6">
+      <div className="grid h-16 grid-cols-[56px_1fr_56px] items-center gap-4 px-4 md:px-6">
         <div className="flex min-w-0 items-center gap-2">
           <button 
             onClick={onMenuClick}

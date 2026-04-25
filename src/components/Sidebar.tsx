@@ -13,7 +13,7 @@ export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: bool
     <aside className={`
       w-64 flex flex-col bg-surface border-r border-border h-full shrink-0
       transition-transform duration-300 ease-in-out z-40
-      fixed md:relative left-0 top-16 bottom-0 md:top-0
+      fixed md:relative left-0 top-0 bottom-0
       ${isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
     `}>
       <div className="border-b border-border px-4 py-4">
