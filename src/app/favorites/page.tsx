@@ -2,12 +2,11 @@
 
 import { useFavorites } from '@/lib/useFavorites';
 import Link from 'next/link';
+import Image from 'next/image';
 import { HeartCrack } from 'lucide-react';
 
 export default function FavoritesPage() {
-  const { favorites, loaded } = useFavorites();
-
-  if (!loaded) return <div className="p-10 text-foreground/50">Loading favorites...</div>;
+  const { favorites } = useFavorites();
 
   if (favorites.length === 0) {
     return (
@@ -15,7 +14,7 @@ export default function FavoritesPage() {
         <HeartCrack className="w-16 h-16 text-foreground/20" />
         <h2 className="text-xl font-bold">No favorites yet</h2>
         <p className="text-foreground/60 max-w-sm">
-          Save some videos to your local favorites list and they'll appear right here.
+          Save some videos to your local favorites list and they&apos;ll appear right here.
         </p>
         <Link href="/" className="px-6 py-2 mt-4 bg-primary text-white rounded-full font-medium hover:bg-primary/90 transition-colors">
           Discover Videos
@@ -32,10 +31,13 @@ export default function FavoritesPage() {
         {favorites.map(video => (
           <Link href={`/watch?v=${video.id}`} key={video.id} className="group flex flex-col gap-3 cursor-pointer">
             <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-surface">
-              <img 
+              <Image
                 src={video.thumbnail} 
                 alt={video.title}
-                className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
+                className="object-cover group-hover:scale-105 transition-transform duration-300"
+                unoptimized
               />
             </div>
             <div className="flex flex-col">

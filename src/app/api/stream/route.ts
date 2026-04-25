@@ -22,14 +22,14 @@ export async function GET(request: Request) {
     const readable = new ReadableStream({
       start(controller) {
         ytStream.on('data', (chunk) => {
-           try { controller.enqueue(chunk); } catch(e){}
+           try { controller.enqueue(chunk); } catch {}
         });
         ytStream.on('end', () => {
-           try { controller.close() } catch(e){}
+           try { controller.close() } catch {}
         });
         ytStream.on('error', (err) => {
           console.error('ytdl-core stream error:', err);
-          try { controller.error(err) } catch(e){}
+          try { controller.error(err) } catch {}
         });
       },
       cancel() {
@@ -43,8 +43,9 @@ export async function GET(request: Request) {
     headers.set('Access-Control-Allow-Origin', '*');
 
     return new NextResponse(readable, { status: 200, headers });
-  } catch (error: any) {
-    console.error('Streaming error:', error.message);
-    return new NextResponse('Internal server error: ' + error.message, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.error('Streaming error:', message);
+    return new NextResponse(`Internal server error: ${message}`, { status: 500 });
   }
 }

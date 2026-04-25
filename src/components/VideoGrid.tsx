@@ -2,6 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+
+interface SearchApiItem {
+  id?: { videoId?: string };
+  snippet: {
+    title: string;
+    channelTitle: string;
+    thumbnails: {
+      high?: { url: string };
+      medium?: { url: string };
+    };
+  };
+}
 
 interface VideoSnippet {
   id: { videoId: string };
@@ -15,17 +28,22 @@ interface VideoSnippet {
   };
 }
 
+interface SearchResponse {
+  items?: SearchApiItem[];
+}
+
 export default function VideoGrid({ query }: { query: string }) {
   const [videos, setVideos] = useState<VideoSnippet[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
     fetch(`/api/search?q=${encodeURIComponent(query)}`)
       .then(res => res.json())
-      .then(data => {
+      .then((data: SearchResponse) => {
         if (data.items) {
-          setVideos(data.items.filter((item: any) => item.id?.videoId));
+          setVideos(
+            data.items.filter((item): item is VideoSnippet => typeof item.id?.videoId === 'string')
+          );
         }
       })
       .finally(() => setLoading(false));
@@ -46,7 +64,7 @@ export default function VideoGrid({ query }: { query: string }) {
   }
 
   if (videos.length === 0) {
-    return <div className="text-foreground/50 py-10 text-center">No results found for "{query}".</div>;
+    return <div className="text-foreground/50 py-10 text-center">No results found for &quot;{query}&quot;.</div>;
   }
 
   return (
@@ -54,10 +72,13 @@ export default function VideoGrid({ query }: { query: string }) {
       {videos.map(video => (
         <Link href={`/watch?v=${video.id.videoId}&q=${encodeURIComponent(query)}`} key={video.id.videoId} className="group flex flex-col gap-3 cursor-pointer">
           <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-surface">
-            <img 
+            <Image
               src={video.snippet.thumbnails.high?.url || video.snippet.thumbnails.medium?.url} 
               alt={video.snippet.title}
-              className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
+              className="object-cover group-hover:scale-105 transition-transform duration-300"
+              unoptimized
             />
           </div>
           <div className="flex flex-col">

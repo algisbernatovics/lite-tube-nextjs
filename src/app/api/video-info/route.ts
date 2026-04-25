@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import axios from 'axios';
+import { getVideoDetails } from '@/lib/youtube';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -10,14 +10,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const apiKey = process.env.YOUTUBE_API_KEY;
-    const response = await axios.get('https://www.googleapis.com/youtube/v3/videos', {
-      params: {
-        part: 'snippet,contentDetails,statistics',
-        id,
-        key: apiKey,
-      },
-    });
+    const response = await getVideoDetails(id);
 
     if (!response.data.items || response.data.items.length === 0) {
       return NextResponse.json({ error: 'Video not found' }, { status: 404 });

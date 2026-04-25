@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import axios from 'axios';
+import { searchVideos } from '@/lib/youtube';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -10,16 +10,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const apiKey = process.env.YOUTUBE_API_KEY;
-    const response = await axios.get('https://www.googleapis.com/youtube/v3/search', {
-      params: {
-        part: 'snippet',
-        q,
-        type: 'video',
-        maxResults: 20,
-        key: apiKey,
-      },
-    });
+    const response = await searchVideos(q);
 
     return NextResponse.json(response.data);
   } catch (error) {

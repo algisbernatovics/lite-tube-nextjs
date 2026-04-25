@@ -6,14 +6,40 @@ import { useFavorites, VideoSnippet } from '@/lib/useFavorites';
 import { Heart, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
+interface WatchVideo {
+  snippet: {
+    title: string;
+    description: string;
+    channelTitle: string;
+    thumbnails: {
+      high?: { url: string };
+      default?: { url: string };
+    };
+  };
+  statistics: {
+    viewCount: string;
+  };
+}
+
+interface SearchItem {
+  id?: {
+    videoId?: string;
+  };
+}
+
+interface SearchResponse {
+  items?: SearchItem[];
+  error?: string;
+}
+
 export default function WatchClient({ videoId, query }: { videoId: string, query?: string }) {
-  const [video, setVideo] = useState<any>(null);
+  const [video, setVideo] = useState<WatchVideo | null>(null);
   const [loading, setLoading] = useState(true);
-  const { toggleFavorite, isFavorite, loaded } = useFavorites();
+  const [shareStatus, setShareStatus] = useState('');
+  const { toggleFavorite, isFavorite } = useFavorites();
   const router = useRouter();
 
   useEffect(() => {
-    setLoading(true);
     fetch(`/api/video-info?id=${videoId}`)
       .then(res => res.json())
       .then(data => {
@@ -27,12 +53,14 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
     if (query) {
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-        const data = await res.json();
+        const data: SearchResponse = await res.json();
         if (data.items) {
-          const index = data.items.findIndex((item: any) => item.id?.videoId === videoId);
+          const index = data.items.findIndex(item => item.id?.videoId === videoId);
           if (index !== -1 && index + 1 < data.items.length) {
-            const nextVideoId = data.items[index + 1].id.videoId;
-            router.push(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
+            const nextVideoId = data.items[index + 1]?.id?.videoId;
+            if (nextVideoId) {
+              router.push(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
+            }
           }
         }
       } catch (e) {
@@ -40,6 +68,45 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
       }
     }
   };
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    const shareData = {
+      title: video?.snippet?.title || 'Watch on LiteTube',
+      text: video?.snippet?.channelTitle
+        ? `Watch ${video.snippet.title} from ${video.snippet.channelTitle}`
+        : 'Watch this video on LiteTube',
+      url,
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        setShareStatus('Share dialog opened.');
+        return;
+      }
+
+      await navigator.clipboard.writeText(url);
+      setShareStatus('Link copied to clipboard.');
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        setShareStatus('');
+        return;
+      }
+
+      setShareStatus('Sharing failed on this browser.');
+    }
+  };
+
+  useEffect(() => {
+    if (!shareStatus) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => setShareStatus(''), 2500);
+
+    return () => window.clearTimeout(timeout);
+  }, [shareStatus]);
 
   if (loading) return null; // handled by suspense fallback basically
   if (!video) return <div className="text-center py-10">Video not found.</div>;
@@ -49,7 +116,10 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
   const snippet: VideoSnippet = {
     id: videoId,
     title: video.snippet.title,
-    thumbnail: video.snippet.thumbnails.high?.url || video.snippet.thumbnails.default?.url,
+    thumbnail:
+      video.snippet.thumbnails.high?.url ||
+      video.snippet.thumbnails.default?.url ||
+      `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
     channelTitle: video.snippet.channelTitle,
   };
 
@@ -77,28 +147,33 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
             </div>
 
             <div className="flex items-center gap-3">
-              {loaded && (
-                <button 
-                  onClick={() => toggleFavorite(snippet)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full transition-colors ${
-                    isFav 
-                      ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-                      : 'bg-surface hover:bg-surface-hover text-foreground'
-                  }`}
-                >
-                  <Heart className={`w-5 h-5 ${isFav ? 'fill-primary' : ''}`} />
-                  {isFav ? 'Saved' : 'Save'}
-                </button>
-              )}
               <button 
-                onClick={() => navigator.clipboard.writeText(window.location.href)}
+                onClick={() => toggleFavorite(snippet)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-full transition-colors ${
+                  isFav 
+                    ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+                    : 'bg-surface hover:bg-surface-hover text-foreground'
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${isFav ? 'fill-primary' : ''}`} />
+                {isFav ? 'Saved' : 'Save'}
+              </button>
+              <button 
+                onClick={handleShare}
                 className="flex items-center gap-2 px-4 py-2 rounded-full bg-surface hover:bg-surface-hover transition-colors"
+                type="button"
                >
                 <Share2 className="w-5 h-5" />
                 Share
               </button>
             </div>
           </div>
+
+          {shareStatus ? (
+            <p className="text-sm text-foreground/60" aria-live="polite">
+              {shareStatus}
+            </p>
+          ) : null}
 
           <div className="bg-surface rounded-2xl p-4 text-sm text-foreground/80 whitespace-pre-wrap">
             {video.snippet.description || "No description provided."}

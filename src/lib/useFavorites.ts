@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 export interface VideoSnippet {
   id: string;
@@ -10,22 +10,25 @@ export interface VideoSnippet {
 }
 
 export function useFavorites() {
-  const [favorites, setFavorites] = useState<VideoSnippet[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [favorites, setFavorites] = useState<VideoSnippet[]>(() => {
+    if (typeof window === 'undefined') {
+      return [];
+    }
 
-  useEffect(() => {
-    const saved = localStorage.getItem('litetube_favorites');
+    const saved = window.localStorage.getItem('litetube_favorites');
+
     if (saved) {
       try {
-        setFavorites(JSON.parse(saved));
-      } catch (e) {}
+        return JSON.parse(saved) as VideoSnippet[];
+      } catch {}
     }
-    setLoaded(true);
-  }, []);
+
+    return [];
+  });
 
   const saveFavorites = (newFavs: VideoSnippet[]) => {
     setFavorites(newFavs);
-    localStorage.setItem('litetube_favorites', JSON.stringify(newFavs));
+    window.localStorage.setItem('litetube_favorites', JSON.stringify(newFavs));
   };
 
   const toggleFavorite = (video: VideoSnippet) => {
@@ -40,5 +43,5 @@ export function useFavorites() {
     return !!favorites.find(f => f.id === id);
   };
 
-  return { favorites, toggleFavorite, isFavorite, loaded };
+  return { favorites, toggleFavorite, isFavorite };
 }
