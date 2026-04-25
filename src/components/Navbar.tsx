@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Menu } from 'lucide-react';
-import Brand from '@/components/Brand';
 
 export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const [query, setQuery] = useState('');
@@ -27,7 +26,6 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           >
             <Menu className="w-6 h-6" />
           </button>
-          <Brand compact />
         </div>
 
         <div className="flex min-w-0 items-center justify-center">
