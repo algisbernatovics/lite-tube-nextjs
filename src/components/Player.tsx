@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from 'react';
 import YouTube, { YouTubeProps } from 'react-youtube';
 
 export default function Player({
@@ -9,12 +10,59 @@ export default function Player({
   videoId: string;
   onEnded?: () => void;
 }) {
+  const advanceTriggeredRef = useRef(false);
+  const pollingRef = useRef<number | null>(null);
+
+  const clearPolling = () => {
+    if (pollingRef.current) {
+      window.clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    advanceTriggeredRef.current = false;
+    clearPolling();
+
+    return () => {
+      clearPolling();
+    };
+  }, [videoId]);
+
   const onReady: YouTubeProps['onReady'] = (event) => {
     event.target.playVideo();
   };
 
   const onStateChange: YouTubeProps['onStateChange'] = (event) => {
+    if (event.data === 1) {
+      clearPolling();
+      pollingRef.current = window.setInterval(() => {
+        const duration = event.target.getDuration();
+        const currentTime = event.target.getCurrentTime();
+
+        if (!duration || advanceTriggeredRef.current) {
+          return;
+        }
+
+        if (duration - currentTime <= 1.25) {
+          advanceTriggeredRef.current = true;
+          clearPolling();
+          onEnded?.();
+        }
+      }, 250);
+      return;
+    }
+
+    if (event.data !== 3) {
+      clearPolling();
+    }
+
     if (event.data === 0) {
+      if (advanceTriggeredRef.current) {
+        return;
+      }
+
+      advanceTriggeredRef.current = true;
       onEnded?.();
     }
   };
