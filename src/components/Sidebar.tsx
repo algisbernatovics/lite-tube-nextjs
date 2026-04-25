@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Home, Heart, Compass, Settings, X } from 'lucide-react';
+import { Home, Heart, Compass, X } from 'lucide-react';
 import Brand from '@/components/Brand';
 
 export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: boolean, onClose?: () => void }) {
@@ -7,7 +7,6 @@ export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: bool
     { name: 'Home', href: '/', icon: Home },
     { name: 'Favorites', href: '/favorites', icon: Heart },
     { name: 'Trending', href: '/', icon: Compass },
-    { name: 'Settings', href: '/settings', icon: Settings },
   ];
 
   return (
