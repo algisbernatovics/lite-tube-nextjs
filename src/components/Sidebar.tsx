@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Home, Heart, Compass, Settings, X } from 'lucide-react';
+import Brand from '@/components/Brand';
 
 export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: boolean, onClose?: () => void }) {
   const links = [
@@ -16,10 +17,13 @@ export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: bool
       fixed md:relative left-0 top-16 bottom-0 md:top-0
       ${isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
     `}>
-      <div className="flex items-center justify-end p-4 md:px-4 md:py-3">
+      <div className="border-b border-border px-4 py-4">
+        <div className="relative flex min-h-10 items-center justify-center">
+          <Brand compact onClick={onClose} />
         <button onClick={onClose} className="md:hidden p-2 -mr-2 text-foreground/60 hover:text-foreground">
           <X className="w-5 h-5" />
         </button>
+        </div>
       </div>
 
       <nav className="flex-1 px-4 py-3 space-y-2">
