@@ -18,8 +18,8 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background">
-      <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-6">
-        <div className="flex items-center">
+      <div className="flex h-16 items-center gap-3 px-4 md:px-6">
+        <div className="flex min-w-0 items-center gap-2 md:w-56">
           <button 
             onClick={onMenuClick}
             className="md:hidden p-2 text-foreground/80 hover:text-foreground transition-colors"
@@ -27,16 +27,13 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           >
             <Menu className="w-6 h-6" />
           </button>
-        </div>
-
-        <div className="justify-self-center">
           <Brand compact />
         </div>
 
-        <div className="flex items-center justify-end">
+        <div className="flex flex-1 items-center justify-center">
           <form
             onSubmit={handleSearch}
-            className="hidden w-full max-w-[520px] items-center overflow-hidden rounded-full border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 sm:flex"
+            className="hidden w-full max-w-[520px] items-center overflow-hidden rounded-full border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 md:flex"
           >
             <div className="pl-4 pr-2 text-foreground/50">
               <Search className="w-5 h-5" />
@@ -56,7 +53,9 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               Search
             </button>
           </form>
+        </div>
 
+        <div className="flex items-center justify-end md:w-56">
           <button
             type="button"
             onClick={() => {
@@ -64,7 +63,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                 router.push(`/?q=${encodeURIComponent(query.trim())}`);
               }
             }}
-            className="rounded-full p-2 text-foreground/70 transition-colors hover:bg-surface hover:text-foreground sm:hidden"
+            className="rounded-full p-2 text-foreground/70 transition-colors hover:bg-surface hover:text-foreground md:hidden"
             aria-label="Search"
           >
             <Search className="w-5 h-5" />
