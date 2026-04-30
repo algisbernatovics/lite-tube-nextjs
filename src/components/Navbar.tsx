@@ -1,18 +1,40 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Menu } from 'lucide-react';
 
 export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const [query, setQuery] = useState('');
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const router = useRouter();
+  const mobileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isMobileSearchOpen) {
+      return;
+    }
+
+    mobileInputRef.current?.focus();
+  }, [isMobileSearchOpen]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (query.trim()) {
-      router.push(`/?q=${encodeURIComponent(query.trim())}`);
+    const trimmedQuery = query.trim();
+
+    if (trimmedQuery) {
+      router.push(`/?q=${encodeURIComponent(trimmedQuery)}`);
+      setIsMobileSearchOpen(false);
     }
+  };
+
+  const handleMobileSearchToggle = () => {
+    if (isMobileSearchOpen || query.trim()) {
+      setIsMobileSearchOpen((open) => !open);
+      return;
+    }
+
+    setIsMobileSearchOpen(true);
   };
 
   return (
@@ -56,18 +78,43 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         <div className="flex items-center justify-end">
           <button
             type="button"
-            onClick={() => {
-              if (query.trim()) {
-                router.push(`/?q=${encodeURIComponent(query.trim())}`);
-              }
-            }}
+            onClick={handleMobileSearchToggle}
             className="rounded-full p-2 text-foreground/70 transition-colors hover:bg-surface hover:text-foreground md:hidden"
-            aria-label="Search"
+            aria-expanded={isMobileSearchOpen}
+            aria-label={isMobileSearchOpen ? 'Close search' : 'Open search'}
           >
             <Search className="w-5 h-5" />
           </button>
         </div>
       </div>
+
+      {isMobileSearchOpen ? (
+        <form
+          onSubmit={handleSearch}
+          className="flex items-center gap-2 border-t border-border px-4 pb-4 md:hidden"
+        >
+          <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-full border border-border bg-surface focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20">
+            <div className="pl-4 pr-2 text-foreground/50">
+              <Search className="h-5 w-5" />
+            </div>
+            <input
+              ref={mobileInputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search..."
+              className="min-w-0 flex-1 bg-transparent border-none py-2.5 pr-4 text-foreground outline-none placeholder:text-foreground/40"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-full bg-surface px-4 py-2.5 font-medium text-foreground transition-colors hover:bg-surface-hover"
+            aria-label="Search"
+          >
+            Go
+          </button>
+        </form>
+      ) : null}
     </header>
   );
 }
