@@ -50,11 +50,13 @@ export default function WatchClient({
   query,
   playlist,
   initialVideo,
+  autoPlay,
 }: {
   videoId: string;
   query?: string;
   playlist?: WatchPlaylist;
   initialVideo: WatchVideo;
+  autoPlay?: boolean;
 }) {
   const [shareStatus, setShareStatus] = useState('');
   const [relatedVideoIds, setRelatedVideoIds] = useState<string[]>([]);
@@ -147,6 +149,8 @@ export default function WatchClient({
       params.set('q', query);
     }
 
+    params.set('autoplay', '1');
+
     return `/watch?${params.toString()}`;
   })();
 
@@ -220,7 +224,7 @@ export default function WatchClient({
   return (
     <div className="max-w-6xl mx-auto flex flex-col lg:flex-row gap-8">
       <div className="flex-1 space-y-6">
-        <Player videoId={videoId} onEnded={handleEnded} />
+        <Player videoId={videoId} onEnded={handleEnded} autoPlay={autoPlay} />
         
         <div className="flex flex-col gap-4">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight leading-tight">

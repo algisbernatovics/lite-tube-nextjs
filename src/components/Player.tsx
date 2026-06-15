@@ -6,9 +6,11 @@ import YouTube, { YouTubeProps } from 'react-youtube';
 export default function Player({
   videoId,
   onEnded,
+  autoPlay = false,
 }: {
   videoId: string;
   onEnded?: () => void;
+  autoPlay?: boolean;
 }) {
   const advanceTriggeredRef = useRef(false);
   const pollingRef = useRef<number | null>(null);
@@ -63,12 +65,18 @@ export default function Player({
     }
   };
 
+  const onReady: YouTubeProps['onReady'] = (event) => {
+    if (autoPlay) {
+      event.target.playVideo();
+    }
+  };
+
   const opts: YouTubeProps['opts'] = {
     width: '100%',
     height: '100%',
     host: 'https://www.youtube-nocookie.com',
     playerVars: {
-      autoplay: 0,
+      autoplay: autoPlay ? 1 : 0,
       controls: 1,
       rel: 0,
       modestbranding: 1,
@@ -81,6 +89,7 @@ export default function Player({
       <YouTube 
          videoId={videoId} 
          opts={opts} 
+         onReady={onReady}
          onStateChange={onStateChange}
          className="w-full h-full"
       />
