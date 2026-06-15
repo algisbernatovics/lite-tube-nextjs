@@ -73,10 +73,10 @@ export default async function WatchPage(props: Props) {
   const v = getSingleParam(searchParams?.v);
   const q = normalizeSearchQuery(getSingleParam(searchParams?.q)) ?? undefined;
   const list = getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
-  const autoPlay = getSingleParam(searchParams?.autoplay) === '1';
+  const autoPlay = getSingleParam(searchParams?.autoplay) !== '0';
 
   if (!isYouTubeVideoId(v)) {
-    return <div className="p-10 text-center text-foreground/50">Invalid or missing video ID.</div>;
+    return <div className="rounded-panel border border-border-soft bg-surface/70 p-10 text-center text-muted shadow-panel">Invalid or missing video ID.</div>;
   }
 
   try {
@@ -84,7 +84,7 @@ export default async function WatchPage(props: Props) {
     const video = response.data.items?.[0];
 
     if (!video) {
-      return <div className="p-10 text-center text-foreground/50">Video not found.</div>;
+      return <div className="rounded-panel border border-border-soft bg-surface/70 p-10 text-center text-muted shadow-panel">Video not found.</div>;
     }
 
     return (
@@ -101,7 +101,7 @@ export default async function WatchPage(props: Props) {
     console.error('Unable to load video details:', error);
 
     return (
-      <div className="p-10 text-center text-foreground/50">
+      <div className="rounded-panel border border-border-soft bg-surface/70 p-10 text-center text-muted shadow-panel">
         Video details are temporarily unavailable.
       </div>
     );

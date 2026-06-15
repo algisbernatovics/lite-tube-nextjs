@@ -243,7 +243,7 @@ export default function WatchClient({
   };
 
   return (
-    <div className="max-w-6xl mx-auto flex flex-col lg:flex-row gap-8">
+    <div className="mx-auto flex max-w-6xl flex-col gap-8">
       <div className="flex-1 space-y-6">
         <Player
           videoId={playerVideoId}
@@ -252,34 +252,34 @@ export default function WatchClient({
           autoPlay={autoPlay}
         />
         
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-5 rounded-panel border border-border-soft bg-surface/65 p-4 shadow-panel md:p-5">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight leading-tight">
             {video.snippet.title}
           </h1>
           
-          <div className="flex items-center justify-between pb-4 border-b border-border">
+          <div className="flex flex-col gap-4 border-b border-border-soft pb-4 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-surface-hover flex items-center justify-center font-bold text-foreground overflow-hidden">
+              <div aria-hidden="true" className="w-10 h-10 rounded-full bg-surface-hover flex items-center justify-center font-bold text-foreground overflow-hidden shadow-[inset_0_0_0_1px_var(--border-soft)]">
                 {video.snippet.channelTitle.charAt(0)}
               </div>
               <div className="flex flex-col">
                 <span className="font-semibold">{video.snippet.channelTitle}</span>
-                <span className="text-xs text-foreground/60">
+                <span className="text-xs text-muted">
                   {formatViewCount(video.statistics.viewCount)} views
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button 
                 type="button"
                 onClick={() => toggleFavorite(snippet)}
                 aria-pressed={isFav}
                 aria-label={isFav ? 'Remove from favorites' : 'Save to favorites'}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full transition-colors ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-full font-semibold transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transform-none ${
                   isFav 
-                    ? 'bg-primary/10 text-primary hover:bg-primary/20' 
-                    : 'bg-surface hover:bg-surface-hover text-foreground'
+                    ? 'bg-primary-soft text-primary hover:bg-primary-soft' 
+                    : 'bg-surface-elevated hover:bg-surface-hover text-foreground'
                 }`}
               >
                 <Heart className={`w-5 h-5 ${isFav ? 'fill-primary' : ''}`} />
@@ -287,8 +287,9 @@ export default function WatchClient({
               </button>
               <button 
                 onClick={handleShare}
-                className="flex items-center gap-2 px-4 py-2 rounded-full bg-surface hover:bg-surface-hover transition-colors"
+                className="flex items-center gap-2 px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover transition-transform font-semibold active:scale-[0.98] motion-reduce:transform-none"
                 type="button"
+                aria-label="Share video"
                >
                 <Share2 className="w-5 h-5" />
                 Share
@@ -297,18 +298,16 @@ export default function WatchClient({
           </div>
 
           {shareStatus ? (
-            <p className="text-sm text-foreground/60" aria-live="polite">
+            <p className="text-sm text-muted" aria-live="polite">
               {shareStatus}
             </p>
           ) : null}
 
-          <div className="bg-surface rounded-2xl p-4 text-sm text-foreground/80 whitespace-pre-wrap">
+          <div className="rounded-card border border-border-soft bg-background/45 p-4 text-sm leading-6 text-muted-foreground whitespace-pre-wrap">
             {video.snippet.description || "No description provided."}
           </div>
         </div>
       </div>
-      
-      {/* Sidebar for next videos could go here, omitting for now to keep it clean */}
     </div>
   );
 }

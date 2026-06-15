@@ -168,7 +168,7 @@ export default function Player({
   };
 
   return (
-    <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden relative shadow-2xl ring-1 ring-border group [&>div]:w-full [&>div]:h-full [&_iframe]:w-full [&_iframe]:h-full">
+    <div className="relative aspect-video w-full overflow-hidden rounded-panel border border-border-soft bg-background shadow-panel ring-1 ring-border/70 [&>div]:h-full [&>div]:w-full [&_iframe]:h-full [&_iframe]:w-full">
       <YouTube 
          videoId={videoId} 
          opts={opts} 

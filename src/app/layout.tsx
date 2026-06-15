@@ -44,7 +44,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       {GA_MEASUREMENT_ID ? (
         <>
           <Script
@@ -62,6 +62,12 @@ export default function RootLayout({
         </>
       ) : null}
       <body className={`${inter.className} flex h-screen overflow-hidden`}>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:font-semibold focus:text-primary-foreground"
+        >
+          Skip to main content
+        </a>
         <AppLayout>
           {children}
         </AppLayout>

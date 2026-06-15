@@ -31,7 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           aria-label="Close navigation menu"
-          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm transition-opacity md:hidden"
+          className="fixed inset-0 z-30 bg-overlay backdrop-blur-sm transition-opacity md:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
@@ -39,7 +39,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <Navbar onMenuClick={() => setIsMobileMenuOpen(true)} />
 
-        <main className="relative flex-1 overflow-y-auto bg-background p-4 pb-24 md:p-6">
+        <main id="main-content" className="relative flex-1 overflow-y-auto bg-transparent p-4 pb-8 md:p-8">
           {children}
         </main>
       </div>
