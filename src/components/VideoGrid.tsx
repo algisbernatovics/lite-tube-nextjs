@@ -1,6 +1,5 @@
-import Link from 'next/link';
-import Image from 'next/image';
 import { isYouTubeVideoId } from '@/lib/youtube-input';
+import VideoCard from '@/components/VideoCard';
 
 interface SearchApiItem {
   id?: { videoId?: string };
@@ -25,9 +24,9 @@ export default function VideoGrid({
 }) {
   if (error) {
     return (
-      <div className="rounded-2xl border border-primary/30 bg-surface p-5 text-left">
+      <div className="rounded-panel border border-primary/30 bg-primary-soft p-5 text-left shadow-panel">
         <p className="text-sm font-semibold text-primary">Search failed</p>
-        <p className="mt-2 text-sm text-foreground/70">{error}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{error}</p>
       </div>
     );
   }
@@ -35,7 +34,11 @@ export default function VideoGrid({
   const safeVideos = videos.filter((item) => isYouTubeVideoId(item.id?.videoId));
 
   if (safeVideos.length === 0) {
-    return <div className="text-foreground/50 py-10 text-center">No results found for &quot;{query}&quot;.</div>;
+    return (
+      <div className="rounded-panel border border-border-soft bg-surface/70 px-6 py-12 text-center text-muted shadow-panel">
+        No results found for &quot;{query}&quot;.
+      </div>
+    );
   }
 
   return (
@@ -46,29 +49,16 @@ export default function VideoGrid({
           video.snippet.thumbnails.high?.url ||
           video.snippet.thumbnails.medium?.url ||
           `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-        const params = new URLSearchParams({ v: videoId, q: query });
+        const params = new URLSearchParams({ v: videoId, q: query, autoplay: '1' });
 
         return (
-          <Link href={`/watch?${params.toString()}`} key={videoId} className="group flex flex-col gap-3 cursor-pointer">
-            <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-surface">
-              <Image
-                src={thumbnail}
-                alt={video.snippet.title}
-                fill
-                sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
-                className="object-cover group-hover:scale-105 transition-transform duration-300"
-                unoptimized
-              />
-            </div>
-            <div className="flex flex-col">
-              <h3 className="font-medium text-foreground line-clamp-2 leading-snug group-hover:text-primary transition-colors">
-                {video.snippet.title}
-              </h3>
-              <span className="text-sm text-foreground/60 mt-1">
-                {video.snippet.channelTitle}
-              </span>
-            </div>
-          </Link>
+          <VideoCard
+            key={videoId}
+            href={`/watch?${params.toString()}`}
+            title={video.snippet.title}
+            channelTitle={video.snippet.channelTitle}
+            thumbnail={thumbnail}
+          />
         );
       })}
     </div>

@@ -35,6 +35,8 @@ export default async function Home(props: Props) {
   const searchParams = await props.searchParams;
   const q = normalizeSearchQuery(getSingleParam(searchParams?.q));
   const query = q || 'Trending Music';
+  const title = q ? `Search results for "${q}"` : 'Trending Music';
+  const eyebrow = q ? 'Search' : 'Trending now';
   let videos: Awaited<ReturnType<typeof searchVideos>>['data']['items'] = [];
   let error: string | undefined;
 
@@ -47,10 +49,16 @@ export default async function Home(props: Props) {
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {q ? `Search results for "${q}"` : 'Trending Now'}
-      </h1>
+    <div className="space-y-7">
+      <div className="rounded-panel border border-border-soft bg-surface/65 p-5 shadow-panel md:p-6">
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">
+          {title}
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
+          A cleaner video feed with fast playback, local favorites, and fewer distractions.
+        </p>
+      </div>
       <VideoGrid key={query} query={query} videos={videos} error={error} />
     </div>
   );
