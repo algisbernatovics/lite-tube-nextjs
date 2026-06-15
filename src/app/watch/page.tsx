@@ -73,6 +73,7 @@ export default async function WatchPage(props: Props) {
   const v = getSingleParam(searchParams?.v);
   const q = normalizeSearchQuery(getSingleParam(searchParams?.q)) ?? undefined;
   const list = getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
+  const autoPlay = getSingleParam(searchParams?.autoplay) === '1';
 
   if (!isYouTubeVideoId(v)) {
     return <div className="p-10 text-center text-foreground/50">Invalid or missing video ID.</div>;
@@ -86,7 +87,16 @@ export default async function WatchPage(props: Props) {
       return <div className="p-10 text-center text-foreground/50">Video not found.</div>;
     }
 
-    return <WatchClient key={v} videoId={v} query={q} playlist={list} initialVideo={video} />;
+    return (
+      <WatchClient
+        key={v}
+        videoId={v}
+        query={q}
+        playlist={list}
+        initialVideo={video}
+        autoPlay={autoPlay}
+      />
+    );
   } catch (error) {
     console.error('Unable to load video details:', error);
 
