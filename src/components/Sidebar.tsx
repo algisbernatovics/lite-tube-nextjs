@@ -19,7 +19,12 @@ export default function Sidebar({ isMobileOpen, onClose }: { isMobileOpen?: bool
       <div className="flex h-16 border-b border-border px-4">
         <div className="relative flex flex-1 items-center justify-center">
           <Brand compact onClick={onClose} />
-          <button onClick={onClose} className="md:hidden p-2 -mr-2 text-foreground/60 hover:text-foreground">
+          <button
+            type="button"
+            onClick={onClose}
+            className="md:hidden p-2 -mr-2 text-foreground/60 hover:text-foreground"
+            aria-label="Close navigation menu"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>

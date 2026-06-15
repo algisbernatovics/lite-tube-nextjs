@@ -42,9 +42,10 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       <div className="grid h-16 grid-cols-[56px_1fr_56px] items-center gap-4 px-4 md:px-6">
         <div className="flex min-w-0 items-center gap-2">
           <button 
+            type="button"
             onClick={onMenuClick}
             className="md:hidden p-2 text-foreground/80 hover:text-foreground transition-colors"
-            title="Menu"
+            aria-label="Open navigation menu"
           >
             <Menu className="w-6 h-6" />
           </button>
