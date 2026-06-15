@@ -1,8 +1,19 @@
 "use client";
 
+import { Suspense } from "react";
 import { useEffect, useState } from "react";
 import Sidebar from "@/components/Sidebar";
 import Navbar from "@/components/Navbar";
+
+function SidebarFallback() {
+  return (
+    <aside className="hidden h-full w-64 shrink-0 border-r border-border bg-surface/95 md:block" />
+  );
+}
+
+function NavbarFallback() {
+  return <header className="h-16 shrink-0 border-b border-border bg-background" />;
+}
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -25,7 +36,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-full w-full overflow-hidden">
-      <Sidebar isMobileOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
+      <Suspense fallback={<SidebarFallback />}>
+        <Sidebar isMobileOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
+      </Suspense>
 
       {isMobileMenuOpen && (
         <button
@@ -37,7 +50,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <Navbar onMenuClick={() => setIsMobileMenuOpen(true)} />
+        <Suspense fallback={<NavbarFallback />}>
+          <Navbar onMenuClick={() => setIsMobileMenuOpen(true)} />
+        </Suspense>
 
         <main id="main-content" className="relative flex-1 overflow-y-auto bg-transparent p-4 pb-8 md:p-8">
           {children}
