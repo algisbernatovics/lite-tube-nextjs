@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Player from '@/components/Player';
 import { useFavorites, VideoSnippet } from '@/lib/useFavorites';
 import { Heart, Share2 } from 'lucide-react';
@@ -60,9 +60,18 @@ export default function WatchClient({
 }) {
   const [shareStatus, setShareStatus] = useState('');
   const [relatedVideoIds, setRelatedVideoIds] = useState<string[]>([]);
+  const [currentVideoId, setCurrentVideoId] = useState(videoId);
+  const [currentVideo, setCurrentVideo] = useState(initialVideo);
   const { favorites, toggleFavorite, isFavorite } = useFavorites();
   const router = useRouter();
-  const video = initialVideo;
+  const initialPlayerVideoIdRef = useRef(videoId);
+  const video = currentVideo;
+
+  useEffect(() => {
+    initialPlayerVideoIdRef.current = videoId;
+    setCurrentVideoId(videoId);
+    setCurrentVideo(initialVideo);
+  }, [videoId, initialVideo]);
 
   useEffect(() => {
     if (!query) {
@@ -111,13 +120,13 @@ export default function WatchClient({
       return null;
     }
 
-    const index = relatedVideoIds.indexOf(videoId);
+    const index = relatedVideoIds.indexOf(currentVideoId);
 
     if (index >= 0) {
       return relatedVideoIds[index + 1] ?? null;
     }
 
-    return relatedVideoIds.find((id) => id !== videoId) ?? null;
+    return relatedVideoIds.find((id) => id !== currentVideoId) ?? null;
   })();
 
   const nextFavoriteVideoId = (() => {
@@ -126,22 +135,18 @@ export default function WatchClient({
     }
 
     const favoriteVideoIds = favorites.map((favorite) => favorite.id);
-    const index = favoriteVideoIds.indexOf(videoId);
+    const index = favoriteVideoIds.indexOf(currentVideoId);
 
     if (index >= 0) {
       return favoriteVideoIds[index + 1] ?? null;
     }
 
-    return favoriteVideoIds.find((id) => id !== videoId) ?? null;
+    return favoriteVideoIds.find((id) => id !== currentVideoId) ?? null;
   })();
 
   const nextVideoId = playlist === 'favorites' ? nextFavoriteVideoId : nextSearchVideoId;
-  const nextVideoUrl = (() => {
-    if (!nextVideoId) {
-      return null;
-    }
-
-    const params = new URLSearchParams({ v: nextVideoId });
+  const createWatchUrl = (targetVideoId: string, shouldAutoPlay = false) => {
+    const params = new URLSearchParams({ v: targetVideoId });
 
     if (playlist === 'favorites') {
       params.set('list', 'favorites');
@@ -149,9 +154,18 @@ export default function WatchClient({
       params.set('q', query);
     }
 
-    params.set('autoplay', '1');
+    if (shouldAutoPlay) {
+      params.set('autoplay', '1');
+    }
 
     return `/watch?${params.toString()}`;
+  };
+  const nextVideoUrl = (() => {
+    if (!nextVideoId) {
+      return null;
+    }
+
+    return createWatchUrl(nextVideoId, true);
   })();
 
   useEffect(() => {
@@ -162,12 +176,25 @@ export default function WatchClient({
     router.prefetch(nextVideoUrl);
   }, [nextVideoUrl, router]);
 
-  const handleEnded = () => {
-    if (!nextVideoUrl) {
-      return;
-    }
+  const handleAdvance = (advancedVideoId: string) => {
+    setCurrentVideoId(advancedVideoId);
+    setShareStatus('');
+    window.history.replaceState(null, '', createWatchUrl(advancedVideoId, true));
 
-    router.replace(nextVideoUrl);
+    fetch(`/api/video-info?id=${encodeURIComponent(advancedVideoId)}`)
+      .then(res => {
+        if (!res.ok) {
+          throw new Error('Unable to load video details');
+        }
+
+        return res.json();
+      })
+      .then((data: WatchVideo) => {
+        setCurrentVideo(data);
+      })
+      .catch(() => {
+        // Keep playback uninterrupted even if metadata refresh fails.
+      });
   };
 
   const handleShare = async () => {
@@ -209,22 +236,27 @@ export default function WatchClient({
     return () => window.clearTimeout(timeout);
   }, [shareStatus]);
 
-  const isFav = isFavorite(videoId);
+  const isFav = isFavorite(currentVideoId);
 
   const snippet: VideoSnippet = {
-    id: videoId,
+    id: currentVideoId,
     title: video.snippet.title,
     thumbnail:
       video.snippet.thumbnails.high?.url ||
       video.snippet.thumbnails.default?.url ||
-      `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      `https://i.ytimg.com/vi/${currentVideoId}/hqdefault.jpg`,
     channelTitle: video.snippet.channelTitle,
   };
 
   return (
     <div className="max-w-6xl mx-auto flex flex-col lg:flex-row gap-8">
       <div className="flex-1 space-y-6">
-        <Player videoId={videoId} onEnded={handleEnded} autoPlay={autoPlay} />
+        <Player
+          videoId={initialPlayerVideoIdRef.current}
+          nextVideoId={nextVideoId ?? undefined}
+          onAdvance={handleAdvance}
+          autoPlay={autoPlay}
+        />
         
         <div className="flex flex-col gap-4">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight leading-tight">
