@@ -62,7 +62,7 @@ export default function WatchClient({
   const [relatedVideoIds, setRelatedVideoIds] = useState<string[]>([]);
   const [currentVideoId, setCurrentVideoId] = useState(videoId);
   const [currentVideo, setCurrentVideo] = useState(initialVideo);
-  const [playerVideoId, setPlayerVideoId] = useState(videoId);
+  const [playerVideoId] = useState(videoId);
   const { favorites, toggleFavorite, isFavorite } = useFavorites();
   const router = useRouter();
   const video = currentVideo;
