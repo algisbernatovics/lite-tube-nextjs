@@ -133,7 +133,14 @@ export default function Player({
         }
 
         if (duration - currentTime <= 1.25) {
-          advanceToNextVideo(event.target);
+          if (nextVideoId) {
+            advanceToNextVideo(event.target);
+            return;
+          }
+
+          // Avoid YouTube's related-video end screen when there is no queue item.
+          event.target.pauseVideo();
+          clearPolling();
         }
       }, 250);
       return;
@@ -171,7 +178,7 @@ export default function Player({
       autoplay: 0,
       controls: 1,
       disablekb: 1,
-      fs: 0,
+      fs: 1,
       iv_load_policy: 3,
       origin: typeof window === 'undefined' ? undefined : window.location.origin,
       rel: 0,
