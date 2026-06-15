@@ -7,6 +7,10 @@ type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
+function getSingleParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const searchParams = await props.searchParams;
   const videoId = searchParams?.v as string | undefined;
@@ -70,8 +74,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function WatchPage(props: Props) {
   const searchParams = await props.searchParams;
-  const v = searchParams?.v as string;
-  const q = searchParams?.q as string;
+  const v = getSingleParam(searchParams?.v);
+  const q = getSingleParam(searchParams?.q);
+  const list = getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
 
   if (!v) {
     return <div className="p-10 text-center text-foreground/50">No video specified.</div>;
@@ -84,7 +89,7 @@ export default async function WatchPage(props: Props) {
         <div className="animate-pulse h-8 bg-surface rounded w-3/4"></div>
       </div>
     }>
-      <WatchClient key={v} videoId={v} query={q} />
+      <WatchClient key={v} videoId={v} query={q} playlist={list} />
     </Suspense>
   );
 }

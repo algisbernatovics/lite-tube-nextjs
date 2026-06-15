@@ -29,7 +29,7 @@ export default function FavoritesPage() {
       
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {favorites.map(video => (
-          <Link href={`/watch?v=${video.id}`} key={video.id} className="group flex flex-col gap-3 cursor-pointer">
+          <Link href={`/watch?v=${encodeURIComponent(video.id)}&list=favorites`} key={video.id} className="group flex flex-col gap-3 cursor-pointer">
             <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-surface">
               <Image
                 src={video.thumbnail} 

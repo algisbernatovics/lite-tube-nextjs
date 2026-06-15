@@ -6,6 +6,8 @@ import { useFavorites, VideoSnippet } from '@/lib/useFavorites';
 import { Heart, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
+type WatchPlaylist = 'favorites';
+
 interface WatchVideo {
   snippet: {
     title: string;
@@ -42,12 +44,20 @@ interface SearchResponse {
   error?: string;
 }
 
-export default function WatchClient({ videoId, query }: { videoId: string, query?: string }) {
+export default function WatchClient({
+  videoId,
+  query,
+  playlist,
+}: {
+  videoId: string;
+  query?: string;
+  playlist?: WatchPlaylist;
+}) {
   const [video, setVideo] = useState<WatchVideo | null>(null);
   const [loading, setLoading] = useState(true);
   const [shareStatus, setShareStatus] = useState('');
   const [relatedVideoIds, setRelatedVideoIds] = useState<string[]>([]);
-  const { toggleFavorite, isFavorite } = useFavorites();
+  const { favorites, toggleFavorite, isFavorite } = useFavorites();
   const router = useRouter();
 
   useEffect(() => {
@@ -93,7 +103,7 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
     };
   }, [query]);
 
-  const nextVideoId = (() => {
+  const nextSearchVideoId = (() => {
     if (!query || relatedVideoIds.length === 0) {
       return null;
     }
@@ -107,20 +117,52 @@ export default function WatchClient({ videoId, query }: { videoId: string, query
     return relatedVideoIds.find((id) => id !== videoId) ?? null;
   })();
 
+  const nextFavoriteVideoId = (() => {
+    if (playlist !== 'favorites' || favorites.length === 0) {
+      return null;
+    }
+
+    const favoriteVideoIds = favorites.map((favorite) => favorite.id);
+    const index = favoriteVideoIds.indexOf(videoId);
+
+    if (index >= 0) {
+      return favoriteVideoIds[index + 1] ?? null;
+    }
+
+    return favoriteVideoIds.find((id) => id !== videoId) ?? null;
+  })();
+
+  const nextVideoId = playlist === 'favorites' ? nextFavoriteVideoId : nextSearchVideoId;
+  const nextVideoUrl = (() => {
+    if (!nextVideoId) {
+      return null;
+    }
+
+    const params = new URLSearchParams({ v: nextVideoId });
+
+    if (playlist === 'favorites') {
+      params.set('list', 'favorites');
+    } else if (query) {
+      params.set('q', query);
+    }
+
+    return `/watch?${params.toString()}`;
+  })();
+
   useEffect(() => {
-    if (!query || !nextVideoId) {
+    if (!nextVideoUrl) {
       return;
     }
 
-    router.prefetch(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
-  }, [nextVideoId, query, router]);
+    router.prefetch(nextVideoUrl);
+  }, [nextVideoUrl, router]);
 
   const handleEnded = () => {
-    if (!query || !nextVideoId) {
+    if (!nextVideoUrl) {
       return;
     }
 
-    router.replace(`/watch?v=${nextVideoId}&q=${encodeURIComponent(query)}`);
+    router.replace(nextVideoUrl);
   };
 
   const handleShare = async () => {
