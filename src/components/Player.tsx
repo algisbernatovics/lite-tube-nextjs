@@ -19,6 +19,7 @@ export default function Player({
   const playAttemptsRef = useRef(0);
   const playRetryRef = useRef<number | null>(null);
   const mutedFallbackTriedRef = useRef(false);
+  const initialAutoplayLoadedRef = useRef(false);
   const loadedVideoIdRef = useRef(videoId);
 
   const clearPolling = () => {
@@ -39,6 +40,7 @@ export default function Player({
     advanceTriggeredRef.current = false;
     playAttemptsRef.current = 0;
     mutedFallbackTriedRef.current = false;
+    initialAutoplayLoadedRef.current = false;
     loadedVideoIdRef.current = videoId;
     clearPolling();
     clearPlayRetry();
@@ -59,6 +61,21 @@ export default function Player({
     } catch {
       // Playback can still work if the iframe is not available yet.
     }
+  };
+
+  const schedulePlayStateCheck = (player: YouTubePlayer, allowMutedFallback: boolean) => {
+    clearPlayRetry();
+    playRetryRef.current = window.setTimeout(async () => {
+      try {
+        const state = await player.getPlayerState();
+
+        if (state !== 1) {
+          void playLoadedVideo(player, { allowMutedFallback });
+        }
+      } catch {
+        void playLoadedVideo(player, { allowMutedFallback });
+      }
+    }, 450);
   };
 
   const playLoadedVideo = async (
@@ -88,11 +105,33 @@ export default function Player({
     try {
       await player.unMute();
       await player.playVideo();
+      schedulePlayStateCheck(player, allowMutedFallback);
     } catch {
       playRetryRef.current = window.setTimeout(() => {
         void playLoadedVideo(player, { allowMutedFallback });
       }, 300);
     }
+  };
+
+  const startInitialAutoplay = async (player: YouTubePlayer) => {
+    if (initialAutoplayLoadedRef.current) {
+      void playLoadedVideo(player, { allowMutedFallback: true });
+      return;
+    }
+
+    initialAutoplayLoadedRef.current = true;
+    playAttemptsRef.current = 0;
+    loadedVideoIdRef.current = videoId;
+    await allowIframeAutoplay(player);
+
+    try {
+      await player.unMute();
+      await player.loadVideoById(videoId);
+    } catch {
+      // The created iframe may already have the video cued; still try to play it.
+    }
+
+    void playLoadedVideo(player, { allowMutedFallback: true });
   };
 
   const loadNextVideo = async (player: YouTubePlayer, targetVideoId: string) => {
@@ -167,8 +206,7 @@ export default function Player({
     void allowIframeAutoplay(event.target);
 
     if (autoPlay) {
-      loadedVideoIdRef.current = videoId;
-      void playLoadedVideo(event.target, { allowMutedFallback: true });
+      void startInitialAutoplay(event.target);
     }
   };
 
