@@ -243,8 +243,8 @@ export default function WatchClient({
   };
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8">
-      <div className="flex-1 space-y-6">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-8">
+      <div className="min-w-0 flex-1 space-y-6">
         <Player
           videoId={playerVideoId}
           nextVideoId={nextVideoId ?? undefined}
@@ -252,7 +252,7 @@ export default function WatchClient({
           autoPlay={autoPlay}
         />
         
-        <div className="flex flex-col gap-5 rounded-panel border border-border-soft bg-surface/65 p-4 shadow-panel md:p-5">
+        <div className="flex min-w-0 flex-col gap-5 overflow-hidden rounded-panel border border-border-soft bg-surface/65 p-4 shadow-panel md:p-5">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight leading-tight">
             {video.snippet.title}
           </h1>
@@ -303,7 +303,7 @@ export default function WatchClient({
             </p>
           ) : null}
 
-          <div className="rounded-card border border-border-soft bg-background/45 p-4 text-sm leading-6 text-muted-foreground whitespace-pre-wrap">
+          <div className="max-w-full overflow-hidden rounded-card border border-border-soft bg-background/45 p-4 text-sm leading-6 text-muted-foreground whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {video.snippet.description || "No description provided."}
           </div>
         </div>

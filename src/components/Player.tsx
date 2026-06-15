@@ -69,6 +69,7 @@ export default function Player({
     await allowIframeAutoplay(player);
 
     try {
+      await player.unMute();
       await player.playVideo();
     } catch {
       playRetryRef.current = window.setTimeout(() => {
