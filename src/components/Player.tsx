@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from 'react';
-import YouTube, { YouTubeProps } from 'react-youtube';
+import YouTube, { YouTubePlayer, YouTubeProps } from 'react-youtube';
 
 export default function Player({
   videoId,
@@ -14,6 +14,7 @@ export default function Player({
 }) {
   const advanceTriggeredRef = useRef(false);
   const pollingRef = useRef<number | null>(null);
+  const autoPlayAttemptsRef = useRef(0);
 
   const clearPolling = () => {
     if (pollingRef.current) {
@@ -24,15 +25,44 @@ export default function Player({
 
   useEffect(() => {
     advanceTriggeredRef.current = false;
+    autoPlayAttemptsRef.current = 0;
     clearPolling();
 
     return () => {
       clearPolling();
     };
-  }, [videoId]);
+  }, [videoId, autoPlay]);
+
+  const startAutoPlay = async (player: YouTubePlayer) => {
+    if (!autoPlay || autoPlayAttemptsRef.current >= 6) {
+      return;
+    }
+
+    autoPlayAttemptsRef.current += 1;
+
+    try {
+      const iframe = await player.getIframe();
+      iframe.setAttribute(
+        'allow',
+        'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+      );
+    } catch {
+      // Playback can still work if the iframe is not available yet.
+    }
+
+    try {
+      await player.loadVideoById(videoId);
+      await player.playVideo();
+    } catch {
+      window.setTimeout(() => {
+        void startAutoPlay(player);
+      }, 300);
+    }
+  };
 
   const onStateChange: YouTubeProps['onStateChange'] = (event) => {
     if (event.data === 1) {
+      autoPlayAttemptsRef.current = 6;
       clearPolling();
       pollingRef.current = window.setInterval(() => {
         const duration = event.target.getDuration();
@@ -55,6 +85,12 @@ export default function Player({
       clearPolling();
     }
 
+    if (autoPlay && (event.data === -1 || event.data === 2 || event.data === 5)) {
+      window.setTimeout(() => {
+        void startAutoPlay(event.target);
+      }, 250);
+    }
+
     if (event.data === 0) {
       if (advanceTriggeredRef.current) {
         return;
@@ -67,7 +103,7 @@ export default function Player({
 
   const onReady: YouTubeProps['onReady'] = (event) => {
     if (autoPlay) {
-      event.target.playVideo();
+      void startAutoPlay(event.target);
     }
   };
 
@@ -78,6 +114,7 @@ export default function Player({
     playerVars: {
       autoplay: autoPlay ? 1 : 0,
       controls: 1,
+      origin: typeof window === 'undefined' ? undefined : window.location.origin,
       rel: 0,
       modestbranding: 1,
       playsinline: 1,
