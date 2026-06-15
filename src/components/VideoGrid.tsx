@@ -49,7 +49,7 @@ export default function VideoGrid({
           video.snippet.thumbnails.high?.url ||
           video.snippet.thumbnails.medium?.url ||
           `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-        const params = new URLSearchParams({ v: videoId, q: query, autoplay: '1' });
+        const params = new URLSearchParams({ v: videoId, q: query });
 
         return (
           <VideoCard

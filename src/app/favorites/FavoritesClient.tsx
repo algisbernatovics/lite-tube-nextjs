@@ -39,7 +39,7 @@ export default function FavoritesClient() {
         {favorites.map(video => (
           <VideoCard
             key={video.id}
-            href={`/watch?v=${encodeURIComponent(video.id)}&list=favorites&autoplay=1`}
+            href={`/watch?v=${encodeURIComponent(video.id)}&list=favorites`}
             title={video.title}
             channelTitle={video.channelTitle}
             thumbnail={video.thumbnail}

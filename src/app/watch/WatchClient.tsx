@@ -50,13 +50,11 @@ export default function WatchClient({
   query,
   playlist,
   initialVideo,
-  autoPlay,
 }: {
   videoId: string;
   query?: string;
   playlist?: WatchPlaylist;
   initialVideo: WatchVideo;
-  autoPlay?: boolean;
 }) {
   const [shareStatus, setShareStatus] = useState('');
   const [relatedVideoIds, setRelatedVideoIds] = useState<string[]>([]);
@@ -139,17 +137,13 @@ export default function WatchClient({
   })();
 
   const nextVideoId = playlist === 'favorites' ? nextFavoriteVideoId : nextSearchVideoId;
-  const createWatchUrl = (targetVideoId: string, shouldAutoPlay = false) => {
+  const createWatchUrl = (targetVideoId: string) => {
     const params = new URLSearchParams({ v: targetVideoId });
 
     if (playlist === 'favorites') {
       params.set('list', 'favorites');
     } else if (query) {
       params.set('q', query);
-    }
-
-    if (shouldAutoPlay) {
-      params.set('autoplay', '1');
     }
 
     return `/watch?${params.toString()}`;
@@ -159,7 +153,7 @@ export default function WatchClient({
       return null;
     }
 
-    return createWatchUrl(nextVideoId, true);
+    return createWatchUrl(nextVideoId);
   })();
 
   useEffect(() => {
@@ -173,7 +167,7 @@ export default function WatchClient({
   const handleAdvance = (advancedVideoId: string) => {
     setCurrentVideoId(advancedVideoId);
     setShareStatus('');
-    window.history.replaceState(null, '', createWatchUrl(advancedVideoId, true));
+    window.history.replaceState(null, '', createWatchUrl(advancedVideoId));
 
     fetch(`/api/video-info?id=${encodeURIComponent(advancedVideoId)}`)
       .then(res => {
@@ -249,7 +243,6 @@ export default function WatchClient({
           videoId={playerVideoId}
           nextVideoId={nextVideoId ?? undefined}
           onAdvance={handleAdvance}
-          autoPlay={autoPlay}
         />
         
         <div className="flex min-w-0 flex-col gap-5 overflow-hidden rounded-panel border border-border-soft bg-surface/65 p-4 shadow-panel md:p-5">

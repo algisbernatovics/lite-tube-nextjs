@@ -7,18 +7,15 @@ export default function Player({
   videoId,
   nextVideoId,
   onAdvance,
-  autoPlay = false,
 }: {
   videoId: string;
   nextVideoId?: string;
   onAdvance?: (videoId: string) => void;
-  autoPlay?: boolean;
 }) {
   const advanceTriggeredRef = useRef(false);
   const pollingRef = useRef<number | null>(null);
   const playAttemptsRef = useRef(0);
   const playRetryRef = useRef<number | null>(null);
-  const initialAutoplayLoadedRef = useRef(false);
   const loadedVideoIdRef = useRef(videoId);
 
   const clearPolling = () => {
@@ -38,7 +35,6 @@ export default function Player({
   useEffect(() => {
     advanceTriggeredRef.current = false;
     playAttemptsRef.current = 0;
-    initialAutoplayLoadedRef.current = false;
     loadedVideoIdRef.current = videoId;
     clearPolling();
     clearPlayRetry();
@@ -47,7 +43,7 @@ export default function Player({
       clearPolling();
       clearPlayRetry();
     };
-  }, [videoId, autoPlay]);
+  }, [videoId]);
 
   const allowIframeAutoplay = async (player: YouTubePlayer) => {
     try {
@@ -94,27 +90,6 @@ export default function Player({
         void playLoadedVideo(player);
       }, 300);
     }
-  };
-
-  const startInitialAutoplay = async (player: YouTubePlayer) => {
-    if (initialAutoplayLoadedRef.current) {
-      void playLoadedVideo(player);
-      return;
-    }
-
-    initialAutoplayLoadedRef.current = true;
-    playAttemptsRef.current = 0;
-    loadedVideoIdRef.current = videoId;
-    await allowIframeAutoplay(player);
-
-    try {
-      await player.unMute();
-      await player.loadVideoById(videoId);
-    } catch {
-      // The created iframe may already have the video cued; still try to play it.
-    }
-
-    void playLoadedVideo(player);
   };
 
   const loadNextVideo = async (player: YouTubePlayer, targetVideoId: string) => {
@@ -168,7 +143,7 @@ export default function Player({
       clearPolling();
     }
 
-    if ((autoPlay || loadedVideoIdRef.current !== videoId) && (event.data === -1 || event.data === 5)) {
+    if (loadedVideoIdRef.current !== videoId && (event.data === -1 || event.data === 5)) {
       clearPlayRetry();
       playRetryRef.current = window.setTimeout(() => {
         void playLoadedVideo(event.target);
@@ -186,10 +161,6 @@ export default function Player({
 
   const onReady: YouTubeProps['onReady'] = (event) => {
     void allowIframeAutoplay(event.target);
-
-    if (autoPlay) {
-      void startInitialAutoplay(event.target);
-    }
   };
 
   const opts: YouTubeProps['opts'] = {
@@ -197,7 +168,7 @@ export default function Player({
     height: '100%',
     host: 'https://www.youtube-nocookie.com',
     playerVars: {
-      autoplay: autoPlay ? 1 : 0,
+      autoplay: 0,
       controls: 1,
       disablekb: 1,
       fs: 0,

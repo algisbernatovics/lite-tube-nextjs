@@ -73,7 +73,6 @@ export default async function WatchPage(props: Props) {
   const v = getSingleParam(searchParams?.v);
   const q = normalizeSearchQuery(getSingleParam(searchParams?.q)) ?? undefined;
   const list = getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
-  const autoPlay = getSingleParam(searchParams?.autoplay) !== '0';
 
   if (!isYouTubeVideoId(v)) {
     return <div className="rounded-panel border border-border-soft bg-surface/70 p-10 text-center text-muted shadow-panel">Invalid or missing video ID.</div>;
@@ -94,7 +93,6 @@ export default async function WatchPage(props: Props) {
         query={q}
         playlist={list}
         initialVideo={video}
-        autoPlay={autoPlay}
       />
     );
   } catch (error) {
