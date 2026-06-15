@@ -5,16 +5,19 @@ import YouTube, { YouTubePlayer, YouTubeProps } from 'react-youtube';
 
 export default function Player({
   videoId,
-  onEnded,
+  nextVideoId,
+  onAdvance,
   autoPlay = false,
 }: {
   videoId: string;
-  onEnded?: () => void;
+  nextVideoId?: string;
+  onAdvance?: (videoId: string) => void;
   autoPlay?: boolean;
 }) {
   const advanceTriggeredRef = useRef(false);
   const pollingRef = useRef<number | null>(null);
   const autoPlayAttemptsRef = useRef(0);
+  const loadedVideoIdRef = useRef(videoId);
 
   const clearPolling = () => {
     if (pollingRef.current) {
@@ -26,6 +29,7 @@ export default function Player({
   useEffect(() => {
     advanceTriggeredRef.current = false;
     autoPlayAttemptsRef.current = 0;
+    loadedVideoIdRef.current = videoId;
     clearPolling();
 
     return () => {
@@ -33,13 +37,7 @@ export default function Player({
     };
   }, [videoId, autoPlay]);
 
-  const startAutoPlay = async (player: YouTubePlayer) => {
-    if (!autoPlay || autoPlayAttemptsRef.current >= 6) {
-      return;
-    }
-
-    autoPlayAttemptsRef.current += 1;
-
+  const allowIframeAutoplay = async (player: YouTubePlayer) => {
     try {
       const iframe = await player.getIframe();
       iframe.setAttribute(
@@ -49,20 +47,44 @@ export default function Player({
     } catch {
       // Playback can still work if the iframe is not available yet.
     }
+  };
+
+  const loadAndPlayVideo = async (player: YouTubePlayer, targetVideoId: string) => {
+    if (autoPlayAttemptsRef.current >= 6) {
+      return;
+    }
+
+    autoPlayAttemptsRef.current += 1;
+
+    await allowIframeAutoplay(player);
 
     try {
-      await player.loadVideoById(videoId);
+      await player.loadVideoById(targetVideoId);
       await player.playVideo();
     } catch {
       window.setTimeout(() => {
-        void startAutoPlay(player);
+        void loadAndPlayVideo(player, targetVideoId);
       }, 300);
     }
+  };
+
+  const advanceToNextVideo = (player: YouTubePlayer) => {
+    if (!nextVideoId || advanceTriggeredRef.current) {
+      return;
+    }
+
+    advanceTriggeredRef.current = true;
+    loadedVideoIdRef.current = nextVideoId;
+    autoPlayAttemptsRef.current = 0;
+    clearPolling();
+    onAdvance?.(nextVideoId);
+    void loadAndPlayVideo(player, nextVideoId);
   };
 
   const onStateChange: YouTubeProps['onStateChange'] = (event) => {
     if (event.data === 1) {
       autoPlayAttemptsRef.current = 6;
+      advanceTriggeredRef.current = false;
       clearPolling();
       pollingRef.current = window.setInterval(() => {
         const duration = event.target.getDuration();
@@ -73,9 +95,7 @@ export default function Player({
         }
 
         if (duration - currentTime <= 1.25) {
-          advanceTriggeredRef.current = true;
-          clearPolling();
-          onEnded?.();
+          advanceToNextVideo(event.target);
         }
       }, 250);
       return;
@@ -85,9 +105,9 @@ export default function Player({
       clearPolling();
     }
 
-    if (autoPlay && (event.data === -1 || event.data === 2 || event.data === 5)) {
+    if ((autoPlay || loadedVideoIdRef.current !== videoId) && (event.data === -1 || event.data === 5)) {
       window.setTimeout(() => {
-        void startAutoPlay(event.target);
+        void loadAndPlayVideo(event.target, loadedVideoIdRef.current);
       }, 250);
     }
 
@@ -96,14 +116,16 @@ export default function Player({
         return;
       }
 
-      advanceTriggeredRef.current = true;
-      onEnded?.();
+      advanceToNextVideo(event.target);
     }
   };
 
   const onReady: YouTubeProps['onReady'] = (event) => {
+    void allowIframeAutoplay(event.target);
+
     if (autoPlay) {
-      void startAutoPlay(event.target);
+      loadedVideoIdRef.current = videoId;
+      void loadAndPlayVideo(event.target, videoId);
     }
   };
 
