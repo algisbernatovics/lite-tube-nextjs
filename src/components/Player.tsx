@@ -18,6 +18,7 @@ export default function Player({
   const pollingRef = useRef<number | null>(null);
   const playAttemptsRef = useRef(0);
   const playRetryRef = useRef<number | null>(null);
+  const mutedFallbackTriedRef = useRef(false);
   const loadedVideoIdRef = useRef(videoId);
 
   const clearPolling = () => {
@@ -37,6 +38,7 @@ export default function Player({
   useEffect(() => {
     advanceTriggeredRef.current = false;
     playAttemptsRef.current = 0;
+    mutedFallbackTriedRef.current = false;
     loadedVideoIdRef.current = videoId;
     clearPolling();
     clearPlayRetry();
@@ -59,8 +61,23 @@ export default function Player({
     }
   };
 
-  const playLoadedVideo = async (player: YouTubePlayer) => {
+  const playLoadedVideo = async (
+    player: YouTubePlayer,
+    { allowMutedFallback = false } = {}
+  ) => {
     if (playAttemptsRef.current >= 6) {
+      if (allowMutedFallback && !mutedFallbackTriedRef.current) {
+        mutedFallbackTriedRef.current = true;
+        playAttemptsRef.current = 0;
+
+        try {
+          await player.mute();
+          await player.playVideo();
+        } catch {
+          return;
+        }
+      }
+
       return;
     }
 
@@ -73,7 +90,7 @@ export default function Player({
       await player.playVideo();
     } catch {
       playRetryRef.current = window.setTimeout(() => {
-        void playLoadedVideo(player);
+        void playLoadedVideo(player, { allowMutedFallback });
       }, 300);
     }
   };
@@ -108,6 +125,7 @@ export default function Player({
     if (event.data === 1) {
       clearPlayRetry();
       playAttemptsRef.current = 6;
+      mutedFallbackTriedRef.current = false;
       advanceTriggeredRef.current = false;
       clearPolling();
       pollingRef.current = window.setInterval(() => {
@@ -132,7 +150,7 @@ export default function Player({
     if ((autoPlay || loadedVideoIdRef.current !== videoId) && (event.data === -1 || event.data === 5)) {
       clearPlayRetry();
       playRetryRef.current = window.setTimeout(() => {
-        void playLoadedVideo(event.target);
+        void playLoadedVideo(event.target, { allowMutedFallback: autoPlay && loadedVideoIdRef.current === videoId });
       }, 250);
     }
 
@@ -150,7 +168,7 @@ export default function Player({
 
     if (autoPlay) {
       loadedVideoIdRef.current = videoId;
-      void playLoadedVideo(event.target);
+      void playLoadedVideo(event.target, { allowMutedFallback: true });
     }
   };
 
