@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Player from '@/components/Player';
 import { useFavorites, VideoSnippet } from '@/lib/useFavorites';
 import { Heart, Share2 } from 'lucide-react';
@@ -62,13 +62,13 @@ export default function WatchClient({
   const [relatedVideoIds, setRelatedVideoIds] = useState<string[]>([]);
   const [currentVideoId, setCurrentVideoId] = useState(videoId);
   const [currentVideo, setCurrentVideo] = useState(initialVideo);
+  const [playerVideoId, setPlayerVideoId] = useState(videoId);
   const { favorites, toggleFavorite, isFavorite } = useFavorites();
   const router = useRouter();
-  const initialPlayerVideoIdRef = useRef(videoId);
   const video = currentVideo;
 
   useEffect(() => {
-    initialPlayerVideoIdRef.current = videoId;
+    setPlayerVideoId(videoId);
     setCurrentVideoId(videoId);
     setCurrentVideo(initialVideo);
   }, [videoId, initialVideo]);
@@ -252,7 +252,7 @@ export default function WatchClient({
     <div className="max-w-6xl mx-auto flex flex-col lg:flex-row gap-8">
       <div className="flex-1 space-y-6">
         <Player
-          videoId={initialPlayerVideoIdRef.current}
+          videoId={playerVideoId}
           nextVideoId={nextVideoId ?? undefined}
           onAdvance={handleAdvance}
           autoPlay={autoPlay}
