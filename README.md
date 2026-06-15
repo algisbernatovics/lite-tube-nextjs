@@ -1,4 +1,6 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LiteTube
+
+LiteTube is a lightweight Next.js app for browsing and watching YouTube videos.
 
 ## Getting Started
 
