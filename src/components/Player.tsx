@@ -18,7 +18,6 @@ export default function Player({
   const pollingRef = useRef<number | null>(null);
   const playAttemptsRef = useRef(0);
   const playRetryRef = useRef<number | null>(null);
-  const mutedFallbackTriedRef = useRef(false);
   const initialAutoplayLoadedRef = useRef(false);
   const loadedVideoIdRef = useRef(videoId);
 
@@ -39,7 +38,6 @@ export default function Player({
   useEffect(() => {
     advanceTriggeredRef.current = false;
     playAttemptsRef.current = 0;
-    mutedFallbackTriedRef.current = false;
     initialAutoplayLoadedRef.current = false;
     loadedVideoIdRef.current = videoId;
     clearPolling();
@@ -63,38 +61,23 @@ export default function Player({
     }
   };
 
-  const schedulePlayStateCheck = (player: YouTubePlayer, allowMutedFallback: boolean) => {
+  const schedulePlayStateCheck = (player: YouTubePlayer) => {
     clearPlayRetry();
     playRetryRef.current = window.setTimeout(async () => {
       try {
         const state = await player.getPlayerState();
 
         if (state !== 1) {
-          void playLoadedVideo(player, { allowMutedFallback });
+          void playLoadedVideo(player);
         }
       } catch {
-        void playLoadedVideo(player, { allowMutedFallback });
+        void playLoadedVideo(player);
       }
     }, 450);
   };
 
-  const playLoadedVideo = async (
-    player: YouTubePlayer,
-    { allowMutedFallback = false } = {}
-  ) => {
+  const playLoadedVideo = async (player: YouTubePlayer) => {
     if (playAttemptsRef.current >= 6) {
-      if (allowMutedFallback && !mutedFallbackTriedRef.current) {
-        mutedFallbackTriedRef.current = true;
-        playAttemptsRef.current = 0;
-
-        try {
-          await player.mute();
-          await player.playVideo();
-        } catch {
-          return;
-        }
-      }
-
       return;
     }
 
@@ -105,17 +88,17 @@ export default function Player({
     try {
       await player.unMute();
       await player.playVideo();
-      schedulePlayStateCheck(player, allowMutedFallback);
+      schedulePlayStateCheck(player);
     } catch {
       playRetryRef.current = window.setTimeout(() => {
-        void playLoadedVideo(player, { allowMutedFallback });
+        void playLoadedVideo(player);
       }, 300);
     }
   };
 
   const startInitialAutoplay = async (player: YouTubePlayer) => {
     if (initialAutoplayLoadedRef.current) {
-      void playLoadedVideo(player, { allowMutedFallback: true });
+      void playLoadedVideo(player);
       return;
     }
 
@@ -131,7 +114,7 @@ export default function Player({
       // The created iframe may already have the video cued; still try to play it.
     }
 
-    void playLoadedVideo(player, { allowMutedFallback: true });
+    void playLoadedVideo(player);
   };
 
   const loadNextVideo = async (player: YouTubePlayer, targetVideoId: string) => {
@@ -164,7 +147,6 @@ export default function Player({
     if (event.data === 1) {
       clearPlayRetry();
       playAttemptsRef.current = 6;
-      mutedFallbackTriedRef.current = false;
       advanceTriggeredRef.current = false;
       clearPolling();
       pollingRef.current = window.setInterval(() => {
@@ -189,7 +171,7 @@ export default function Player({
     if ((autoPlay || loadedVideoIdRef.current !== videoId) && (event.data === -1 || event.data === 5)) {
       clearPlayRetry();
       playRetryRef.current = window.setTimeout(() => {
-        void playLoadedVideo(event.target, { allowMutedFallback: autoPlay && loadedVideoIdRef.current === videoId });
+        void playLoadedVideo(event.target);
       }, 250);
     }
 
@@ -217,6 +199,9 @@ export default function Player({
     playerVars: {
       autoplay: autoPlay ? 1 : 0,
       controls: 1,
+      disablekb: 1,
+      fs: 0,
+      iv_load_policy: 3,
       origin: typeof window === 'undefined' ? undefined : window.location.origin,
       rel: 0,
       modestbranding: 1,
