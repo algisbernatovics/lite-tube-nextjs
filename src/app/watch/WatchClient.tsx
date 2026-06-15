@@ -68,12 +68,6 @@ export default function WatchClient({
   const video = currentVideo;
 
   useEffect(() => {
-    setPlayerVideoId(videoId);
-    setCurrentVideoId(videoId);
-    setCurrentVideo(initialVideo);
-  }, [videoId, initialVideo]);
-
-  useEffect(() => {
     if (!query) {
       return;
     }
