@@ -29,10 +29,6 @@ export default function Player({
     };
   }, [videoId]);
 
-  const onReady: YouTubeProps['onReady'] = (event) => {
-    event.target.playVideo();
-  };
-
   const onStateChange: YouTubeProps['onStateChange'] = (event) => {
     if (event.data === 1) {
       clearPolling();
@@ -72,8 +68,8 @@ export default function Player({
     height: '100%',
     host: 'https://www.youtube-nocookie.com',
     playerVars: {
-      autoplay: 1,
-      controls: 0,
+      autoplay: 0,
+      controls: 1,
       rel: 0,
       modestbranding: 1,
       playsinline: 1,
@@ -85,7 +81,6 @@ export default function Player({
       <YouTube 
          videoId={videoId} 
          opts={opts} 
-         onReady={onReady}
          onStateChange={onStateChange}
          className="w-full h-full"
       />

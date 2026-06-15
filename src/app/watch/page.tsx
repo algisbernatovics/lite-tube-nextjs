@@ -1,21 +1,17 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 import WatchClient from './WatchClient';
 import { getVideoDetails } from '@/lib/youtube';
+import { getSingleParam, isYouTubeVideoId, normalizeSearchQuery } from '@/lib/youtube-input';
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
-function getSingleParam(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const searchParams = await props.searchParams;
-  const videoId = searchParams?.v as string | undefined;
+  const videoId = getSingleParam(searchParams?.v);
 
-  if (!videoId) {
+  if (!isYouTubeVideoId(videoId)) {
     return {
       title: 'Watch',
       description: 'Watch videos on LiteTube.',
@@ -75,21 +71,29 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function WatchPage(props: Props) {
   const searchParams = await props.searchParams;
   const v = getSingleParam(searchParams?.v);
-  const q = getSingleParam(searchParams?.q);
+  const q = normalizeSearchQuery(getSingleParam(searchParams?.q)) ?? undefined;
   const list = getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
 
-  if (!v) {
-    return <div className="p-10 text-center text-foreground/50">No video specified.</div>;
+  if (!isYouTubeVideoId(v)) {
+    return <div className="p-10 text-center text-foreground/50">Invalid or missing video ID.</div>;
   }
 
-  return (
-    <Suspense fallback={
-      <div className="max-w-5xl mx-auto space-y-6">
-        <div className="animate-pulse w-full aspect-video bg-surface rounded-2xl"></div>
-        <div className="animate-pulse h-8 bg-surface rounded w-3/4"></div>
+  try {
+    const response = await getVideoDetails(v);
+    const video = response.data.items?.[0];
+
+    if (!video) {
+      return <div className="p-10 text-center text-foreground/50">Video not found.</div>;
+    }
+
+    return <WatchClient key={v} videoId={v} query={q} playlist={list} initialVideo={video} />;
+  } catch (error) {
+    console.error('Unable to load video details:', error);
+
+    return (
+      <div className="p-10 text-center text-foreground/50">
+        Video details are temporarily unavailable.
       </div>
-    }>
-      <WatchClient key={v} videoId={v} query={q} playlist={list} />
-    </Suspense>
-  );
+    );
+  }
 }

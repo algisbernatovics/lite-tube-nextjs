@@ -5,6 +5,7 @@ import Player from '@/components/Player';
 import { useFavorites, VideoSnippet } from '@/lib/useFavorites';
 import { Heart, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { formatViewCount, isYouTubeVideoId } from '@/lib/youtube-input';
 
 type WatchPlaylist = 'favorites';
 
@@ -48,26 +49,18 @@ export default function WatchClient({
   videoId,
   query,
   playlist,
+  initialVideo,
 }: {
   videoId: string;
   query?: string;
   playlist?: WatchPlaylist;
+  initialVideo: WatchVideo;
 }) {
-  const [video, setVideo] = useState<WatchVideo | null>(null);
-  const [loading, setLoading] = useState(true);
   const [shareStatus, setShareStatus] = useState('');
   const [relatedVideoIds, setRelatedVideoIds] = useState<string[]>([]);
   const { favorites, toggleFavorite, isFavorite } = useFavorites();
   const router = useRouter();
-
-  useEffect(() => {
-    fetch(`/api/video-info?id=${videoId}`)
-      .then(res => res.json())
-      .then(data => {
-        if (!data.error) setVideo(data);
-      })
-      .finally(() => setLoading(false));
-  }, [videoId]);
+  const video = initialVideo;
 
   useEffect(() => {
     if (!query) {
@@ -76,8 +69,16 @@ export default function WatchClient({
 
     let cancelled = false;
 
-    fetch(`/api/search?q=${encodeURIComponent(query)}`)
-      .then(res => res.json())
+    const params = new URLSearchParams({ q: query });
+
+    fetch(`/api/search?${params.toString()}`)
+      .then(res => {
+        if (!res.ok) {
+          throw new Error('Unable to load related videos');
+        }
+
+        return res.json();
+      })
       .then((data: SearchResponse) => {
         if (cancelled || !data.items) {
           return;
@@ -85,7 +86,7 @@ export default function WatchClient({
 
         const items = data.items
           .filter((item): item is SearchItem & { id: { videoId: string }; snippet: NonNullable<SearchItem['snippet']> } => (
-            typeof item.id?.videoId === 'string' &&
+            isYouTubeVideoId(item.id?.videoId) &&
             Boolean(item.snippet)
           ))
           .map((item) => item.id.videoId);
@@ -204,9 +205,6 @@ export default function WatchClient({
     return () => window.clearTimeout(timeout);
   }, [shareStatus]);
 
-  if (loading) return null; // handled by suspense fallback basically
-  if (!video) return <div className="text-center py-10">Video not found.</div>;
-
   const isFav = isFavorite(videoId);
 
   const snippet: VideoSnippet = {
@@ -237,14 +235,17 @@ export default function WatchClient({
               <div className="flex flex-col">
                 <span className="font-semibold">{video.snippet.channelTitle}</span>
                 <span className="text-xs text-foreground/60">
-                  {parseInt(video.statistics.viewCount).toLocaleString()} views
+                  {formatViewCount(video.statistics.viewCount)} views
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
               <button 
+                type="button"
                 onClick={() => toggleFavorite(snippet)}
+                aria-pressed={isFav}
+                aria-label={isFav ? 'Remove from favorites' : 'Save to favorites'}
                 className={`flex items-center gap-2 px-4 py-2 rounded-full transition-colors ${
                   isFav 
                     ? 'bg-primary/10 text-primary hover:bg-primary/20' 
