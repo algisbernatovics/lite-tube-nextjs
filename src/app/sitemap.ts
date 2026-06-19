@@ -12,12 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
-      url: getCanonicalUrl('/watch'),
-      lastModified: updatedAt,
-      changeFrequency: 'weekly',
-      priority: 0.6,
-    },
-    {
       url: getCanonicalUrl('/favorites'),
       lastModified: updatedAt,
       changeFrequency: 'weekly',

@@ -1,20 +1,17 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import WatchClient from './WatchClient';
-import { getSingleParam } from '@/lib/params';
-import type { WatchVideoData } from '@/lib/types';
-import { isValidYouTubeId } from '@/lib/validation';
 import { getVideoDetails } from '@/lib/youtube';
+import { getSingleParam, isYouTubeVideoId, normalizeSearchQuery } from '@/lib/youtube-input';
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-};
+}
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const searchParams = await props.searchParams;
   const videoId = getSingleParam(searchParams?.v);
 
-  if (!isValidYouTubeId(videoId)) {
+  if (!isYouTubeVideoId(videoId)) {
     return {
       title: 'Watch',
       description: 'Watch videos on LiteTube.',
@@ -73,46 +70,38 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function WatchPage(props: Props) {
   const searchParams = await props.searchParams;
-  const videoId = getSingleParam(searchParams?.v);
-  const q = getSingleParam(searchParams?.q);
-  const list =
-    getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
+  const v = getSingleParam(searchParams?.v);
+  const q = normalizeSearchQuery(getSingleParam(searchParams?.q)) ?? undefined;
+  const list = getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
 
-  if (!isValidYouTubeId(videoId)) {
+  if (!isYouTubeVideoId(v)) {
+    return <div className="rounded-panel border border-border-soft bg-surface/70 p-10 text-center text-muted shadow-panel">Invalid or missing video ID.</div>;
+  }
+
+  try {
+    const response = await getVideoDetails(v);
+    const video = response.data.items?.[0];
+
+    if (!video) {
+      return <div className="rounded-panel border border-border-soft bg-surface/70 p-10 text-center text-muted shadow-panel">Video not found.</div>;
+    }
+
     return (
-      <div className="p-10 text-center">
-        <h1 className="text-xl font-semibold text-foreground/70">No video specified.</h1>
+      <WatchClient
+        key={v}
+        videoId={v}
+        query={q}
+        playlist={list}
+        initialVideo={video}
+      />
+    );
+  } catch (error) {
+    console.error('Unable to load video details:', error);
+
+    return (
+      <div className="rounded-panel border border-border-soft bg-surface/70 p-10 text-center text-muted shadow-panel">
+        Video details are temporarily unavailable.
       </div>
     );
   }
-
-  let initialVideo: WatchVideoData | null = null;
-
-  try {
-    const response = await getVideoDetails(videoId);
-    const item = response.data.items?.[0];
-
-    if (item) {
-      initialVideo = {
-        snippet: item.snippet,
-        statistics: item.statistics,
-      };
-    }
-  } catch {
-    initialVideo = null;
-  }
-
-  if (!initialVideo) {
-    notFound();
-  }
-
-  return (
-    <WatchClient
-      key={videoId}
-      videoId={videoId}
-      initialVideo={initialVideo}
-      query={q}
-      playlist={list}
-    />
-  );
 }

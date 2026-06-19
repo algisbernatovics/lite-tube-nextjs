@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
-import FavoritesContent from './FavoritesContent';
+import FavoritesClient from './FavoritesClient';
 
 export const metadata: Metadata = {
-  title: 'Your Local Favorites',
-  description: 'Browse videos saved to your local LiteTube favorites list.',
+  title: 'Favorites',
+  description: 'Your locally saved LiteTube favorites.',
   alternates: {
     canonical: '/favorites',
   },
 };
 
 export default function FavoritesPage() {
-  return <FavoritesContent />;
+  return <FavoritesClient />;
 }

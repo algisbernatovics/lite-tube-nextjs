@@ -1,39 +1,54 @@
-# LiteTube
+# Lite Tube Next.js
 
-LiteTube is a lightweight Next.js app for browsing and watching YouTube videos.
+A Next.js YouTube viewer focused on a cleaner watching/searching experience with typed helpers and fallback data handling.
 
-## Getting Started
+Live demo: [litetube-njs.vercel.app](https://litetube-njs.vercel.app)
 
-First, run the development server:
+## Overview
+
+Lite Tube is a YouTube viewing app built with Next.js, React, and TypeScript. It supports YouTube search and direct video input while keeping the interface lighter than the standard YouTube experience.
+
+## Features
+
+- Searches and displays YouTube video data.
+- Supports direct YouTube video ID/input parsing.
+- Uses API calls when a key is available and scraping fallbacks where implemented.
+- Includes reusable helpers for rate limiting, favorites, and site metadata.
+- Built with the App Router and Tailwind CSS.
+
+## Tech Stack
+
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- Axios
+- react-youtube
+- YouTube Data API
+
+## Run
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For API-backed requests, add `YOUTUBE_API_KEY` to your environment.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `src/lib/youtube.ts` - YouTube data access
+- `src/lib/youtube-input.ts` - video URL/input parsing
+- `src/lib/rate-limit.ts` - request throttling helper
+- `src/lib/useFavorites.ts` - favorites state helper
+- `src/app/` - App Router pages
 
-## Learn More
+## Planned Improvements
 
-To learn more about Next.js, take a look at the following resources:
+- Add screenshots or a short demo video.
+- Add a short explanation of the API/fallback behavior.
+- Add performance notes after a browser audit.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## License
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
+MIT License. See [LICENSE](./LICENSE).

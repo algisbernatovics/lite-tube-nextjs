@@ -1,5 +1,9 @@
 import axios from 'axios';
-import { isValidYouTubeId, normalizeSearchQuery } from '@/lib/validation';
+import { isYouTubeVideoId } from '@/lib/youtube-input';
+
+const AXIOS_TIMEOUT_MS = 8_000;
+const API_MAX_RESPONSE_BYTES = 1_000_000;
+const HTML_MAX_RESPONSE_BYTES = 5_000_000;
 
 const YOUTUBE_HEADERS = {
   'User-Agent': 'Mozilla/5.0',
@@ -102,6 +106,8 @@ async function fetchHtml(url: string, params: Record<string, string>) {
   const response = await axios.get<string>(url, {
     params,
     headers: YOUTUBE_HEADERS,
+    timeout: AXIOS_TIMEOUT_MS,
+    maxContentLength: HTML_MAX_RESPONSE_BYTES,
   });
 
   return response.data;
@@ -122,7 +128,7 @@ async function scrapeSearchVideos(query: string): Promise<YoutubeApiResponse<{ i
     .map((renderer) => {
       const videoId = typeof renderer.videoId === 'string' ? renderer.videoId : null;
 
-      if (!videoId) {
+      if (!isYouTubeVideoId(videoId)) {
         return null;
       }
 
@@ -153,6 +159,10 @@ async function scrapeSearchVideos(query: string): Promise<YoutubeApiResponse<{ i
 }
 
 async function scrapeVideoDetails(id: string): Promise<YoutubeApiResponse<{ items: VideoDetailsItem[] }>> {
+  if (!isYouTubeVideoId(id)) {
+    return { data: { items: [] } };
+  }
+
   const { data } = await axios.get<{
     title: string;
     author_name: string;
@@ -163,6 +173,8 @@ async function scrapeVideoDetails(id: string): Promise<YoutubeApiResponse<{ item
       format: 'json',
     },
     headers: YOUTUBE_HEADERS,
+    timeout: AXIOS_TIMEOUT_MS,
+    maxContentLength: API_MAX_RESPONSE_BYTES,
   });
 
   const thumbnailUrl = data.thumbnail_url;
@@ -188,12 +200,6 @@ async function scrapeVideoDetails(id: string): Promise<YoutubeApiResponse<{ item
 }
 
 export async function searchVideos(query: string): Promise<YoutubeApiResponse<{ items: SearchResultItem[] }>> {
-  const normalizedQuery = normalizeSearchQuery(query);
-
-  if (!normalizedQuery) {
-    throw new Error('Invalid search query');
-  }
-
   const apiKey = getApiKey();
 
   if (apiKey) {
@@ -201,25 +207,31 @@ export async function searchVideos(query: string): Promise<YoutubeApiResponse<{ 
       const response = await axios.get<{ items: SearchResultItem[] }>('https://www.googleapis.com/youtube/v3/search', {
         params: {
           part: 'snippet',
-          q: normalizedQuery,
+          q: query,
           type: 'video',
           maxResults: 20,
           key: apiKey,
         },
+        timeout: AXIOS_TIMEOUT_MS,
+        maxContentLength: API_MAX_RESPONSE_BYTES,
       });
 
-      return { data: response.data };
+      return {
+        data: {
+          items: response.data.items.filter((item) => isYouTubeVideoId(item.id?.videoId)),
+        },
+      };
     } catch {
       // Fall through to scrape-based search.
     }
   }
 
-  return scrapeSearchVideos(normalizedQuery);
+  return scrapeSearchVideos(query);
 }
 
 export async function getVideoDetails(id: string): Promise<YoutubeApiResponse<{ items: VideoDetailsItem[] }>> {
-  if (!isValidYouTubeId(id)) {
-    throw new Error('Invalid video ID');
+  if (!isYouTubeVideoId(id)) {
+    return { data: { items: [] } };
   }
 
   const apiKey = getApiKey();
@@ -232,6 +244,8 @@ export async function getVideoDetails(id: string): Promise<YoutubeApiResponse<{ 
           id,
           key: apiKey,
         },
+        timeout: AXIOS_TIMEOUT_MS,
+        maxContentLength: API_MAX_RESPONSE_BYTES,
       });
 
       return { data: response.data };

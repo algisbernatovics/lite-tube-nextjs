@@ -1,37 +1,45 @@
+import 'server-only';
+
 type RateLimitEntry = {
   count: number;
   resetAt: number;
 };
 
-const store = new Map<string, RateLimitEntry>();
+const WINDOW_MS = 60_000;
+const buckets = new Map<string, RateLimitEntry>();
 
-export function checkRateLimit(
-  key: string,
-  limit = 60,
-  windowMs = 60_000
-): { allowed: boolean; retryAfterSeconds?: number } {
-  const now = Date.now();
-  const entry = store.get(key);
+function getClientIp(request: Request) {
+  const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
 
-  if (!entry || now >= entry.resetAt) {
-    store.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true };
-  }
-
-  if (entry.count >= limit) {
-    return {
-      allowed: false,
-      retryAfterSeconds: Math.ceil((entry.resetAt - now) / 1000),
-    };
-  }
-
-  entry.count += 1;
-  store.set(key, entry);
-  return { allowed: true };
+  return (
+    forwardedFor ||
+    request.headers.get('x-real-ip') ||
+    request.headers.get('cf-connecting-ip') ||
+    'unknown'
+  );
 }
 
-export function getClientKey(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  const ip = forwarded?.split(',')[0]?.trim() || 'local';
-  return ip;
+export function checkRateLimit(request: Request, name: string, limit: number) {
+  const now = Date.now();
+  const key = `${name}:${getClientIp(request)}`;
+  const existing = buckets.get(key);
+  const entry =
+    existing && existing.resetAt > now
+      ? existing
+      : { count: 0, resetAt: now + WINDOW_MS };
+
+  entry.count += 1;
+  buckets.set(key, entry);
+
+  const remaining = Math.max(limit - entry.count, 0);
+  const headers = {
+    'X-RateLimit-Limit': String(limit),
+    'X-RateLimit-Remaining': String(remaining),
+    'X-RateLimit-Reset': String(Math.ceil(entry.resetAt / 1000)),
+  };
+
+  return {
+    limited: entry.count > limit,
+    headers,
+  };
 }

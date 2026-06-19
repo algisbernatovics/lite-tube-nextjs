@@ -1,62 +1,47 @@
 import { NextResponse } from 'next/server';
-import axios from 'axios';
-import { checkRateLimit, getClientKey } from '@/lib/rate-limit';
-import { normalizeSearchQuery } from '@/lib/validation';
 import { searchVideos } from '@/lib/youtube';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { normalizeSearchQuery } from '@/lib/youtube-input';
+
+const SEARCH_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+};
 
 export async function GET(request: Request) {
-  const rateLimit = checkRateLimit(`search:${getClientKey(request)}`);
-
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests. Please try again later.' },
-      {
-        status: 429,
-        headers: rateLimit.retryAfterSeconds
-          ? { 'Retry-After': String(rateLimit.retryAfterSeconds) }
-          : undefined,
-      }
-    );
-  }
-
   const { searchParams } = new URL(request.url);
   const q = normalizeSearchQuery(searchParams.get('q'));
 
   if (!q) {
-    return NextResponse.json({ error: 'Missing or invalid query parameter' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Search query must be between 1 and 100 characters.' },
+      { status: 400 }
+    );
+  }
+
+  const rateLimit = checkRateLimit(request, 'search', 60);
+
+  if (rateLimit.limited) {
+    return NextResponse.json(
+      { error: 'Too many search requests. Please try again shortly.' },
+      { status: 429, headers: rateLimit.headers }
+    );
   }
 
   try {
     const response = await searchVideos(q);
 
-    return NextResponse.json(response.data);
+    return NextResponse.json(response.data, {
+      headers: {
+        ...rateLimit.headers,
+        ...SEARCH_CACHE_HEADERS,
+      },
+    });
   } catch (error) {
     console.error('YouTube API Search Error:', error);
 
-    const isProduction = process.env.NODE_ENV === 'production';
-
-    if (axios.isAxiosError(error)) {
-      return NextResponse.json(
-        {
-          error: 'Failed to fetch search results',
-          ...(isProduction
-            ? {}
-            : {
-                debug: {
-                  message: error.message,
-                  upstreamStatus: error.response?.status ?? null,
-                },
-              }),
-        },
-        { status: 500 }
-      );
-    }
-
     return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : 'Failed to fetch search results',
-      },
-      { status: 500 }
+      { error: 'Search is temporarily unavailable. Please try again later.' },
+      { status: 502, headers: rateLimit.headers }
     );
   }
 }
