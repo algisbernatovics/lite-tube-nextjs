@@ -7,16 +7,30 @@ type RateLimitEntry = {
 
 const WINDOW_MS = 60_000;
 const buckets = new Map<string, RateLimitEntry>();
+const CLIENT_IP_HEADERS = [
+  'x-forwarded-for',
+  'x-real-ip',
+  'cf-connecting-ip',
+  'true-client-ip',
+  'x-client-ip',
+  'fastly-client-ip',
+  'x-vercel-forwarded-for',
+];
+
+function getFirstHeaderValue(value: string | null) {
+  return value?.split(',')[0]?.trim() || null;
+}
 
 function getClientIp(request: Request) {
-  const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  for (const header of CLIENT_IP_HEADERS) {
+    const ip = getFirstHeaderValue(request.headers.get(header));
 
-  return (
-    forwardedFor ||
-    request.headers.get('x-real-ip') ||
-    request.headers.get('cf-connecting-ip') ||
-    'unknown'
-  );
+    if (ip) {
+      return ip;
+    }
+  }
+
+  return 'unknown';
 }
 
 export function checkRateLimit(request: Request, name: string, limit: number) {
