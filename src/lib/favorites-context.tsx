@@ -4,14 +4,18 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import type { VideoSnippet } from '@/lib/types';
 
 const STORAGE_KEY = 'litetube_favorites';
+const EMPTY_FAVORITES: VideoSnippet[] = [];
+const subscribers = new Set<() => void>();
+
+let favoritesSnapshot: VideoSnippet[] = EMPTY_FAVORITES;
+let favoritesSnapshotText: string | null = null;
 
 type FavoritesContextValue = {
   favorites: VideoSnippet[];
@@ -21,49 +25,77 @@ type FavoritesContextValue = {
 
 const FavoritesContext = createContext<FavoritesContextValue | null>(null);
 
-function readStoredFavorites(): VideoSnippet[] {
+function readStoredFavoritesSnapshot(): VideoSnippet[] {
   if (typeof window === 'undefined') {
-    return [];
+    return EMPTY_FAVORITES;
   }
 
   const saved = window.localStorage.getItem(STORAGE_KEY);
 
+  if (saved === favoritesSnapshotText) {
+    return favoritesSnapshot;
+  }
+
+  favoritesSnapshotText = saved;
+
   if (!saved) {
-    return [];
+    favoritesSnapshot = EMPTY_FAVORITES;
+    return favoritesSnapshot;
   }
 
   try {
-    return JSON.parse(saved) as VideoSnippet[];
+    favoritesSnapshot = JSON.parse(saved) as VideoSnippet[];
   } catch {
-    return [];
+    favoritesSnapshot = EMPTY_FAVORITES;
   }
+
+  return favoritesSnapshot;
+}
+
+function notifySubscribers() {
+  subscribers.forEach((subscriber) => subscriber());
+}
+
+function writeStoredFavorites(favorites: VideoSnippet[]) {
+  favoritesSnapshot = favorites;
+  favoritesSnapshotText = JSON.stringify(favorites);
+  window.localStorage.setItem(STORAGE_KEY, favoritesSnapshotText);
+  notifySubscribers();
+}
+
+function subscribeToStoredFavorites(subscriber: () => void) {
+  subscribers.add(subscriber);
+
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) {
+      subscriber();
+    }
+  };
+
+  window.addEventListener('storage', handleStorage);
+
+  return () => {
+    subscribers.delete(subscriber);
+    window.removeEventListener('storage', handleStorage);
+  };
 }
 
 export function FavoritesProvider({ children }: { children: ReactNode }) {
-  const [favorites, setFavorites] = useState<VideoSnippet[]>(readStoredFavorites);
-
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) {
-        setFavorites(readStoredFavorites());
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+  const favorites = useSyncExternalStore(
+    subscribeToStoredFavorites,
+    readStoredFavoritesSnapshot,
+    () => EMPTY_FAVORITES
+  );
 
   const toggleFavorite = useCallback(
     (video: VideoSnippet) => {
-      setFavorites((current) => {
-        const exists = current.some((item) => item.id === video.id);
-        const next = exists
-          ? current.filter((item) => item.id !== video.id)
-          : [video, ...current];
+      const current = readStoredFavoritesSnapshot();
+      const exists = current.some((item) => item.id === video.id);
+      const next = exists
+        ? current.filter((item) => item.id !== video.id)
+        : [video, ...current];
 
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
+      writeStoredFavorites(next);
     },
     []
   );

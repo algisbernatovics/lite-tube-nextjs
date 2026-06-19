@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import VideoGrid from '@/components/VideoGrid';
 import { getSingleParam } from '@/lib/params';
 import { SITE_DESCRIPTION } from '@/lib/site';
@@ -35,7 +36,13 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function Home(props: Props) {
   const searchParams = await props.searchParams;
-  const q = normalizeSearchQuery(getSingleParam(searchParams?.q));
+  const rawQ = getSingleParam(searchParams?.q);
+  const q = normalizeSearchQuery(rawQ);
+
+  if (rawQ !== undefined && rawQ !== q) {
+    redirect(q ? `/?q=${encodeURIComponent(q)}` : '/');
+  }
+
   const query = q || 'Trending Music';
 
   let initialVideos: SearchGridItem[] = [];
