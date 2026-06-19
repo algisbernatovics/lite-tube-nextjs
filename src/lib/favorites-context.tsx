@@ -44,7 +44,10 @@ function readStoredFavoritesSnapshot(): VideoSnippet[] {
   }
 
   try {
-    favoritesSnapshot = JSON.parse(saved) as VideoSnippet[];
+    const parsed = JSON.parse(saved);
+    favoritesSnapshot = Array.isArray(parsed)
+      ? (parsed as VideoSnippet[])
+      : EMPTY_FAVORITES;
   } catch {
     favoritesSnapshot = EMPTY_FAVORITES;
   }

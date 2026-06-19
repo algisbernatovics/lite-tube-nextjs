@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import WatchClient from './WatchClient';
 import { getSingleParam } from '@/lib/params';
+import { checkRateLimit, getClientKey } from '@/lib/rate-limit';
 import type { WatchVideoData } from '@/lib/types';
 import { isValidYouTubeId } from '@/lib/validation';
 import { getVideoDetails } from '@/lib/youtube';
@@ -9,6 +11,10 @@ import { getVideoDetails } from '@/lib/youtube';
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
+
+async function checkVideoInfoRateLimit() {
+  return checkRateLimit(`video-info:${getClientKey(await headers())}`);
+}
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const searchParams = await props.searchParams;
@@ -20,6 +26,18 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       description: 'Watch videos on LiteTube.',
       alternates: {
         canonical: '/watch',
+      },
+    };
+  }
+
+  const rateLimit = await checkVideoInfoRateLimit();
+
+  if (!rateLimit.allowed) {
+    return {
+      title: 'Watch',
+      description: 'Watch videos on LiteTube.',
+      alternates: {
+        canonical: `/watch?v=${encodeURIComponent(videoId)}`,
       },
     };
   }
@@ -87,6 +105,18 @@ export default async function WatchPage(props: Props) {
   }
 
   let initialVideo: WatchVideoData | null = null;
+
+  const rateLimit = await checkVideoInfoRateLimit();
+
+  if (!rateLimit.allowed) {
+    return (
+      <div className="p-10 text-center">
+        <h1 className="text-xl font-semibold text-foreground/70">
+          Too many requests. Please try again later.
+        </h1>
+      </div>
+    );
+  }
 
   try {
     const response = await getVideoDetails(videoId);
