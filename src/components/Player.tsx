@@ -30,7 +30,11 @@ export default function Player({
   }, [videoId]);
 
   const onReady: YouTubeProps['onReady'] = (event) => {
-    event.target.playVideo();
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!prefersReducedMotion) {
+      event.target.playVideo();
+    }
   };
 
   const onStateChange: YouTubeProps['onStateChange'] = (event) => {
@@ -72,8 +76,8 @@ export default function Player({
     height: '100%',
     host: 'https://www.youtube-nocookie.com',
     playerVars: {
-      autoplay: 1,
-      controls: 0,
+      autoplay: 0,
+      controls: 1,
       rel: 0,
       modestbranding: 1,
       playsinline: 1,
@@ -82,12 +86,13 @@ export default function Player({
 
   return (
     <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden relative shadow-2xl ring-1 ring-border group [&>div]:w-full [&>div]:h-full [&_iframe]:w-full [&_iframe]:h-full">
-      <YouTube 
-         videoId={videoId} 
-         opts={opts} 
-         onReady={onReady}
-         onStateChange={onStateChange}
-         className="w-full h-full"
+      <YouTube
+        videoId={videoId}
+        opts={opts}
+        onReady={onReady}
+        onStateChange={onStateChange}
+        className="w-full h-full"
+        title="YouTube video player"
       />
     </div>
   );

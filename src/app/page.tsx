@@ -1,14 +1,18 @@
 import type { Metadata } from 'next';
 import VideoGrid from '@/components/VideoGrid';
+import { getSingleParam } from '@/lib/params';
 import { SITE_DESCRIPTION } from '@/lib/site';
+import { searchVideos } from '@/lib/youtube';
+import type { SearchGridItem } from '@/lib/types';
+import { normalizeSearchQuery } from '@/lib/validation';
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}
+};
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const searchParams = await props.searchParams;
-  const q = searchParams?.q as string | undefined;
+  const q = normalizeSearchQuery(getSingleParam(searchParams?.q));
 
   if (!q) {
     return {
@@ -31,15 +35,32 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function Home(props: Props) {
   const searchParams = await props.searchParams;
-  const q = searchParams?.q as string;
+  const q = normalizeSearchQuery(getSingleParam(searchParams?.q));
   const query = q || 'Trending Music';
+
+  let initialVideos: SearchGridItem[] = [];
+  let initialError: string | null = null;
+
+  try {
+    const response = await searchVideos(query);
+    initialVideos = (response.data.items ?? []).filter(
+      (item): item is SearchGridItem => typeof item.id?.videoId === 'string'
+    );
+  } catch {
+    initialError = 'Failed to load videos. Please try again.';
+  }
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold tracking-tight">
         {q ? `Search results for "${q}"` : 'Trending Now'}
       </h1>
-      <VideoGrid key={query} query={query} />
+      <VideoGrid
+        key={query}
+        query={query}
+        initialVideos={initialVideos}
+        initialError={initialError}
+      />
     </div>
   );
 }

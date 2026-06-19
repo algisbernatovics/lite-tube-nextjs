@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { isValidYouTubeId, normalizeSearchQuery } from '@/lib/validation';
 
 const YOUTUBE_HEADERS = {
   'User-Agent': 'Mozilla/5.0',
@@ -187,6 +188,12 @@ async function scrapeVideoDetails(id: string): Promise<YoutubeApiResponse<{ item
 }
 
 export async function searchVideos(query: string): Promise<YoutubeApiResponse<{ items: SearchResultItem[] }>> {
+  const normalizedQuery = normalizeSearchQuery(query);
+
+  if (!normalizedQuery) {
+    throw new Error('Invalid search query');
+  }
+
   const apiKey = getApiKey();
 
   if (apiKey) {
@@ -194,7 +201,7 @@ export async function searchVideos(query: string): Promise<YoutubeApiResponse<{ 
       const response = await axios.get<{ items: SearchResultItem[] }>('https://www.googleapis.com/youtube/v3/search', {
         params: {
           part: 'snippet',
-          q: query,
+          q: normalizedQuery,
           type: 'video',
           maxResults: 20,
           key: apiKey,
@@ -207,10 +214,14 @@ export async function searchVideos(query: string): Promise<YoutubeApiResponse<{ 
     }
   }
 
-  return scrapeSearchVideos(query);
+  return scrapeSearchVideos(normalizedQuery);
 }
 
 export async function getVideoDetails(id: string): Promise<YoutubeApiResponse<{ items: VideoDetailsItem[] }>> {
+  if (!isValidYouTubeId(id)) {
+    throw new Error('Invalid video ID');
+  }
+
   const apiKey = getApiKey();
 
   if (apiKey) {

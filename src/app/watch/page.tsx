@@ -1,21 +1,20 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
 import WatchClient from './WatchClient';
+import { getSingleParam } from '@/lib/params';
+import type { WatchVideoData } from '@/lib/types';
+import { isValidYouTubeId } from '@/lib/validation';
 import { getVideoDetails } from '@/lib/youtube';
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}
-
-function getSingleParam(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
+};
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const searchParams = await props.searchParams;
-  const videoId = searchParams?.v as string | undefined;
+  const videoId = getSingleParam(searchParams?.v);
 
-  if (!videoId) {
+  if (!isValidYouTubeId(videoId)) {
     return {
       title: 'Watch',
       description: 'Watch videos on LiteTube.',
@@ -74,22 +73,46 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function WatchPage(props: Props) {
   const searchParams = await props.searchParams;
-  const v = getSingleParam(searchParams?.v);
+  const videoId = getSingleParam(searchParams?.v);
   const q = getSingleParam(searchParams?.q);
-  const list = getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
+  const list =
+    getSingleParam(searchParams?.list) === 'favorites' ? 'favorites' : undefined;
 
-  if (!v) {
-    return <div className="p-10 text-center text-foreground/50">No video specified.</div>;
+  if (!isValidYouTubeId(videoId)) {
+    return (
+      <div className="p-10 text-center">
+        <h1 className="text-xl font-semibold text-foreground/70">No video specified.</h1>
+      </div>
+    );
+  }
+
+  let initialVideo: WatchVideoData | null = null;
+
+  try {
+    const response = await getVideoDetails(videoId);
+    const item = response.data.items?.[0];
+
+    if (item) {
+      initialVideo = {
+        snippet: item.snippet,
+        statistics: item.statistics,
+      };
+    }
+  } catch {
+    initialVideo = null;
+  }
+
+  if (!initialVideo) {
+    notFound();
   }
 
   return (
-    <Suspense fallback={
-      <div className="max-w-5xl mx-auto space-y-6">
-        <div className="animate-pulse w-full aspect-video bg-surface rounded-2xl"></div>
-        <div className="animate-pulse h-8 bg-surface rounded w-3/4"></div>
-      </div>
-    }>
-      <WatchClient key={v} videoId={v} query={q} playlist={list} />
-    </Suspense>
+    <WatchClient
+      key={videoId}
+      videoId={videoId}
+      initialVideo={initialVideo}
+      query={q}
+      playlist={list}
+    />
   );
 }

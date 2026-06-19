@@ -1,12 +1,28 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit, getClientKey } from '@/lib/rate-limit';
+import { isValidYouTubeId } from '@/lib/validation';
 import { getVideoDetails } from '@/lib/youtube';
 
 export async function GET(request: Request) {
+  const rateLimit = checkRateLimit(`video-info:${getClientKey(request)}`);
+
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please try again later.' },
+      {
+        status: 429,
+        headers: rateLimit.retryAfterSeconds
+          ? { 'Retry-After': String(rateLimit.retryAfterSeconds) }
+          : undefined,
+      }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
 
-  if (!id) {
-    return NextResponse.json({ error: 'Missing video ID parameter' }, { status: 400 });
+  if (!isValidYouTubeId(id)) {
+    return NextResponse.json({ error: 'Invalid video ID parameter' }, { status: 400 });
   }
 
   try {

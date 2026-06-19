@@ -1,13 +1,29 @@
 import { NextResponse } from 'next/server';
 import axios from 'axios';
+import { checkRateLimit, getClientKey } from '@/lib/rate-limit';
+import { normalizeSearchQuery } from '@/lib/validation';
 import { searchVideos } from '@/lib/youtube';
 
 export async function GET(request: Request) {
+  const rateLimit = checkRateLimit(`search:${getClientKey(request)}`);
+
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please try again later.' },
+      {
+        status: 429,
+        headers: rateLimit.retryAfterSeconds
+          ? { 'Retry-After': String(rateLimit.retryAfterSeconds) }
+          : undefined,
+      }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
-  const q = searchParams.get('q');
+  const q = normalizeSearchQuery(searchParams.get('q'));
 
   if (!q) {
-    return NextResponse.json({ error: 'Missing query parameter' }, { status: 400 });
+    return NextResponse.json({ error: 'Missing or invalid query parameter' }, { status: 400 });
   }
 
   try {
@@ -17,20 +33,20 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('YouTube API Search Error:', error);
 
-    if (axios.isAxiosError(error)) {
-      const rawResponse =
-        typeof error.response?.data === 'string'
-          ? error.response.data
-          : JSON.stringify(error.response?.data ?? null, null, 2);
+    const isProduction = process.env.NODE_ENV === 'production';
 
+    if (axios.isAxiosError(error)) {
       return NextResponse.json(
         {
           error: 'Failed to fetch search results',
-          debug: {
-            message: error.message,
-            upstreamStatus: error.response?.status ?? null,
-            rawResponse,
-          },
+          ...(isProduction
+            ? {}
+            : {
+                debug: {
+                  message: error.message,
+                  upstreamStatus: error.response?.status ?? null,
+                },
+              }),
         },
         { status: 500 }
       );
@@ -39,9 +55,6 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         error: error instanceof Error ? error.message : 'Failed to fetch search results',
-        debug: {
-          rawResponse: String(error),
-        },
       },
       { status: 500 }
     );

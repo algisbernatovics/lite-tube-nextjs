@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, Menu } from 'lucide-react';
 
 export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
-  const [query, setQuery] = useState('');
+  const searchParams = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const router = useRouter();
   const mobileInputRef = useRef<HTMLInputElement>(null);
+  const desktopInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isMobileSearchOpen) {
@@ -18,9 +20,11 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     mobileInputRef.current?.focus();
   }, [isMobileSearchOpen]);
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const trimmedQuery = query.trim();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const trimmedQuery = String(formData.get('q') ?? '').trim();
 
     if (trimmedQuery) {
       router.push(`/?q=${encodeURIComponent(trimmedQuery)}`);
@@ -29,22 +33,18 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   };
 
   const handleMobileSearchToggle = () => {
-    if (isMobileSearchOpen || query.trim()) {
-      setIsMobileSearchOpen((open) => !open);
-      return;
-    }
-
-    setIsMobileSearchOpen(true);
+    setIsMobileSearchOpen((open) => !open);
   };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background">
       <div className="grid h-16 grid-cols-[56px_1fr_56px] items-center gap-4 px-4 md:px-6">
         <div className="flex min-w-0 items-center gap-2">
-          <button 
+          <button
             onClick={onMenuClick}
-            className="md:hidden p-2 text-foreground/80 hover:text-foreground transition-colors"
-            title="Menu"
+            className="md:hidden p-2 text-foreground/80 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+            aria-label="Open navigation menu"
+            type="button"
           >
             <Menu className="w-6 h-6" />
           </button>
@@ -52,18 +52,21 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
         <div className="flex min-w-0 items-center justify-center">
           <form
+            key={`desktop-${urlQuery}`}
             onSubmit={handleSearch}
             className="hidden w-full max-w-[520px] items-center overflow-hidden rounded-full border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 md:flex"
           >
             <div className="pl-4 pr-2 text-foreground/50">
-              <Search className="w-5 h-5" />
+              <Search className="w-5 h-5" aria-hidden />
             </div>
             <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              ref={desktopInputRef}
+              type="search"
+              name="q"
+              defaultValue={urlQuery}
               placeholder="Search..."
-              className="min-w-0 flex-1 bg-transparent border-none py-2.5 px-2 text-foreground outline-none placeholder:text-foreground/40"
+              aria-label="Search videos"
+              className="min-w-0 flex-1 bg-transparent border-none py-2.5 px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded-md placeholder:text-foreground/40"
             />
             <button
               type="submit"
@@ -79,7 +82,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           <button
             type="button"
             onClick={handleMobileSearchToggle}
-            className="rounded-full p-2 text-foreground/70 transition-colors hover:bg-surface hover:text-foreground md:hidden"
+            className="rounded-full p-2 text-foreground/70 transition-colors hover:bg-surface hover:text-foreground md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-expanded={isMobileSearchOpen}
             aria-label={isMobileSearchOpen ? 'Close search' : 'Open search'}
           >
@@ -90,20 +93,22 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
       {isMobileSearchOpen ? (
         <form
+          key={`mobile-${urlQuery}`}
           onSubmit={handleSearch}
           className="flex items-center gap-2 border-t border-border px-4 pb-4 md:hidden"
         >
           <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-full border border-border bg-surface focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20">
             <div className="pl-4 pr-2 text-foreground/50">
-              <Search className="h-5 w-5" />
+              <Search className="h-5 w-5" aria-hidden />
             </div>
             <input
               ref={mobileInputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              type="search"
+              name="q"
+              defaultValue={urlQuery}
               placeholder="Search..."
-              className="min-w-0 flex-1 bg-transparent border-none py-2.5 pr-4 text-foreground outline-none placeholder:text-foreground/40"
+              aria-label="Search videos"
+              className="min-w-0 flex-1 bg-transparent border-none py-2.5 pr-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded-md placeholder:text-foreground/40"
             />
           </div>
           <button

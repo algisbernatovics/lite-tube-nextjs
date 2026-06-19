@@ -2,26 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Player from '@/components/Player';
-import { useFavorites, VideoSnippet } from '@/lib/useFavorites';
+import { useFavorites } from '@/lib/favorites-context';
+import type { VideoSnippet, WatchVideoData } from '@/lib/types';
 import { Heart, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 type WatchPlaylist = 'favorites';
-
-interface WatchVideo {
-  snippet: {
-    title: string;
-    description: string;
-    channelTitle: string;
-    thumbnails: {
-      high?: { url: string };
-      default?: { url: string };
-    };
-  };
-  statistics: {
-    viewCount: string;
-  };
-}
 
 interface SearchItem {
   id?: {
@@ -46,28 +32,20 @@ interface SearchResponse {
 
 export default function WatchClient({
   videoId,
+  initialVideo,
   query,
   playlist,
 }: {
   videoId: string;
+  initialVideo: WatchVideoData;
   query?: string;
   playlist?: WatchPlaylist;
 }) {
-  const [video, setVideo] = useState<WatchVideo | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [video] = useState<WatchVideoData>(initialVideo);
   const [shareStatus, setShareStatus] = useState('');
   const [relatedVideoIds, setRelatedVideoIds] = useState<string[]>([]);
   const { favorites, toggleFavorite, isFavorite } = useFavorites();
   const router = useRouter();
-
-  useEffect(() => {
-    fetch(`/api/video-info?id=${videoId}`)
-      .then(res => res.json())
-      .then(data => {
-        if (!data.error) setVideo(data);
-      })
-      .finally(() => setLoading(false));
-  }, [videoId]);
 
   useEffect(() => {
     if (!query) {
@@ -77,17 +55,21 @@ export default function WatchClient({
     let cancelled = false;
 
     fetch(`/api/search?q=${encodeURIComponent(query)}`)
-      .then(res => res.json())
+      .then((res) => res.json())
       .then((data: SearchResponse) => {
         if (cancelled || !data.items) {
           return;
         }
 
         const items = data.items
-          .filter((item): item is SearchItem & { id: { videoId: string }; snippet: NonNullable<SearchItem['snippet']> } => (
-            typeof item.id?.videoId === 'string' &&
-            Boolean(item.snippet)
-          ))
+          .filter(
+            (
+              item
+            ): item is SearchItem & {
+              id: { videoId: string };
+              snippet: NonNullable<SearchItem['snippet']>;
+            } => typeof item.id?.videoId === 'string' && Boolean(item.snippet)
+          )
           .map((item) => item.id.videoId);
 
         setRelatedVideoIds(items);
@@ -132,7 +114,8 @@ export default function WatchClient({
     return favoriteVideoIds.find((id) => id !== videoId) ?? null;
   })();
 
-  const nextVideoId = playlist === 'favorites' ? nextFavoriteVideoId : nextSearchVideoId;
+  const nextVideoId =
+    playlist === 'favorites' ? nextFavoriteVideoId : nextSearchVideoId;
   const nextVideoUrl = (() => {
     if (!nextVideoId) {
       return null;
@@ -168,8 +151,8 @@ export default function WatchClient({
   const handleShare = async () => {
     const url = window.location.href;
     const shareData = {
-      title: video?.snippet?.title || 'Watch on LiteTube',
-      text: video?.snippet?.channelTitle
+      title: video.snippet.title || 'Watch on LiteTube',
+      text: video.snippet.channelTitle
         ? `Watch ${video.snippet.title} from ${video.snippet.channelTitle}`
         : 'Watch this video on LiteTube',
       url,
@@ -204,9 +187,6 @@ export default function WatchClient({
     return () => window.clearTimeout(timeout);
   }, [shareStatus]);
 
-  if (loading) return null; // handled by suspense fallback basically
-  if (!video) return <div className="text-center py-10">Video not found.</div>;
-
   const isFav = isFavorite(videoId);
 
   const snippet: VideoSnippet = {
@@ -223,13 +203,13 @@ export default function WatchClient({
     <div className="max-w-6xl mx-auto flex flex-col lg:flex-row gap-8">
       <div className="flex-1 space-y-6">
         <Player videoId={videoId} onEnded={handleEnded} />
-        
+
         <div className="flex flex-col gap-4">
           <h1 className="text-xl md:text-2xl font-bold tracking-tight leading-tight">
             {video.snippet.title}
           </h1>
-          
-          <div className="flex items-center justify-between pb-4 border-b border-border">
+
+          <div className="flex flex-col gap-4 pb-4 border-b border-border sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-surface-hover flex items-center justify-center font-bold text-foreground overflow-hidden">
                 {video.snippet.channelTitle.charAt(0)}
@@ -237,28 +217,31 @@ export default function WatchClient({
               <div className="flex flex-col">
                 <span className="font-semibold">{video.snippet.channelTitle}</span>
                 <span className="text-xs text-foreground/60">
-                  {parseInt(video.statistics.viewCount).toLocaleString()} views
+                  {parseInt(video.statistics.viewCount || '0', 10).toLocaleString()} views
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <button 
+            <div className="flex flex-wrap items-center gap-2">
+              <button
                 onClick={() => toggleFavorite(snippet)}
+                aria-pressed={isFav}
+                aria-label={isFav ? 'Remove from favorites' : 'Save to favorites'}
                 className={`flex items-center gap-2 px-4 py-2 rounded-full transition-colors ${
-                  isFav 
-                    ? 'bg-primary/10 text-primary hover:bg-primary/20' 
+                  isFav
+                    ? 'bg-primary/10 text-primary hover:bg-primary/20'
                     : 'bg-surface hover:bg-surface-hover text-foreground'
                 }`}
               >
                 <Heart className={`w-5 h-5 ${isFav ? 'fill-primary' : ''}`} />
                 {isFav ? 'Saved' : 'Save'}
               </button>
-              <button 
+              <button
                 onClick={handleShare}
+                aria-label="Share video"
                 className="flex items-center gap-2 px-4 py-2 rounded-full bg-surface hover:bg-surface-hover transition-colors"
                 type="button"
-               >
+              >
                 <Share2 className="w-5 h-5" />
                 Share
               </button>
@@ -272,12 +255,10 @@ export default function WatchClient({
           ) : null}
 
           <div className="bg-surface rounded-2xl p-4 text-sm text-foreground/80 whitespace-pre-wrap">
-            {video.snippet.description || "No description provided."}
+            {video.snippet.description || 'No description provided.'}
           </div>
         </div>
       </div>
-      
-      {/* Sidebar for next videos could go here, omitting for now to keep it clean */}
     </div>
   );
 }
