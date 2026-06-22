@@ -13,6 +13,7 @@ export default function Player({
   onAdvance?: (videoId: string) => void;
 }) {
   const advanceTriggeredRef = useRef(false);
+  const endPausedRef = useRef(false);
   const pollingRef = useRef<number | null>(null);
   const playAttemptsRef = useRef(0);
   const playRetryRef = useRef<number | null>(null);
@@ -34,6 +35,7 @@ export default function Player({
 
   useEffect(() => {
     advanceTriggeredRef.current = false;
+    endPausedRef.current = false;
     playAttemptsRef.current = 0;
     loadedVideoIdRef.current = videoId;
     clearPolling();
@@ -118,31 +120,51 @@ export default function Player({
     void loadNextVideo(player, nextVideoId);
   };
 
+  const startEndPolling = (player: YouTubePlayer) => {
+    clearPolling();
+    pollingRef.current = window.setInterval(() => {
+      const duration = player.getDuration();
+      const currentTime = player.getCurrentTime();
+
+      if (!duration || advanceTriggeredRef.current) {
+        return;
+      }
+
+      if (duration - currentTime <= 1.25) {
+        if (nextVideoId) {
+          advanceToNextVideo(player);
+          return;
+        }
+
+        // Avoid YouTube's related-video end screen when there is no queue item.
+        endPausedRef.current = true;
+        player.pauseVideo();
+        clearPolling();
+      }
+    }, 250);
+  };
+
   const onStateChange: YouTubeProps['onStateChange'] = (event) => {
     if (event.data === 1) {
       clearPlayRetry();
       playAttemptsRef.current = 6;
       advanceTriggeredRef.current = false;
       clearPolling();
-      pollingRef.current = window.setInterval(() => {
-        const duration = event.target.getDuration();
-        const currentTime = event.target.getCurrentTime();
 
-        if (!duration || advanceTriggeredRef.current) {
-          return;
+      if (endPausedRef.current) {
+        endPausedRef.current = false;
+        try {
+          event.target.seekTo(0, true);
+        } catch {
+          // seekTo can fail if the player is not ready yet.
         }
 
-        if (duration - currentTime <= 1.25) {
-          if (nextVideoId) {
-            advanceToNextVideo(event.target);
-            return;
-          }
+        // Wait for seek before re-arming end detection; otherwise we pause again immediately.
+        window.setTimeout(() => startEndPolling(event.target), 300);
+        return;
+      }
 
-          // Avoid YouTube's related-video end screen when there is no queue item.
-          event.target.pauseVideo();
-          clearPolling();
-        }
-      }, 250);
+      startEndPolling(event.target);
       return;
     }
 
@@ -160,6 +182,10 @@ export default function Player({
     if (event.data === 0) {
       if (advanceTriggeredRef.current) {
         return;
+      }
+
+      if (!nextVideoId) {
+        endPausedRef.current = true;
       }
 
       advanceToNextVideo(event.target);
