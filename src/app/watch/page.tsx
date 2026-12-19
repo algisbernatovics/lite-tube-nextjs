@@ -35,8 +35,6 @@ async function loadQueueIds(query: string) {
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const params = await searchParams;
   const videoId = firstParam(params.v);
-  const query = normalizeSearchQuery(firstParam(params.q)) ?? undefined;
-  const playlist = firstParam(params.list) === 'favorites' ? 'favorites' : undefined;
 
   if (!isYouTubeVideoId(videoId)) {
     return {
@@ -46,15 +44,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     };
   }
 
-  const watchParams = new URLSearchParams({ v: videoId });
-
-  if (playlist) {
-    watchParams.set('list', playlist);
-  } else if (query) {
-    watchParams.set('q', query);
-  }
-
-  const canonical = `/watch?${watchParams.toString()}`;
+  const canonical = `/watch?v=${videoId}`;
 
   try {
     const video = await getVideoCached(videoId);

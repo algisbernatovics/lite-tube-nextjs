@@ -3,6 +3,7 @@ import { Alata, Instrument_Sans, Spline_Sans_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { THEME_BOOTSTRAP_SCRIPT } from '@/features/theme/theme-script';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const alata = Alata({
@@ -26,8 +27,32 @@ const splineSansMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'LiteTube',
-  description: 'A focused YouTube client for music mixes, live sessions, and study playlists.',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_NAME,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
