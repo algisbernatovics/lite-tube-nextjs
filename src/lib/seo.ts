@@ -80,10 +80,22 @@ export function createMetadata({
   };
 }
 
+const URL_WITH_LABEL =
+  /\b(?:stream|watch|listen|download|video by|follow|source|link|website|instagram|telegram|vk|spotify|apple music|yandex music|soundcloud|facebook|twitter|tiktok)\s*:?\s*https?:\/\/\S+(?:\s+(?:and|or|&))?/gi;
+
 export function summarizeDescription(value: string, maxLength = 160) {
   const cleaned = value
-    .replace(/https?:\/\/\S+/g, ' ')
-    .replace(/\s+/g, ' ')
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(URL_WITH_LABEL, ' ')
+        .replace(/https?:\/\/\S+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    )
+    .filter((line) => line && !/:\s*$/.test(line))
+    .join(' ')
+    .replace(/\s+([.,;:])/g, '$1')
     .trim();
 
   if (!cleaned) {

@@ -108,14 +108,17 @@ describe('createMetadata', () => {
 });
 
 describe('description helpers', () => {
-  it('strips URLs and whitespace and clamps long descriptions', () => {
+  it('strips labeled URLs, drops label-only lines, and clamps long descriptions', () => {
     const summary = summarizeDescription(
-      'A mix for late drives.\n\nStream: https://example.com/mix   Follow the channel.',
+      'A mix for late drives.\nStream: https://example.com/mix\nInstagram: https://example.com/lxst\nFollow the channel.',
       40
     );
 
-    expect(summary).toBe('A mix for late drives. Stream: Follow...');
+    expect(summary).toBe('A mix for late drives. Follow the...');
     expect(summarizeDescription('   ')).toBe('');
+    expect(
+      summarizeDescription('A mix for late drives. Stream: https://example.com/mix and follow the channel.')
+    ).toBe('A mix for late drives. follow the channel.');
   });
 
   it('falls back when video metadata has no useful description', () => {
