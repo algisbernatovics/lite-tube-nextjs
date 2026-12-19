@@ -233,6 +233,125 @@ test('shows the founder story and project details on the about page', async ({ p
   );
 });
 
+test('publishes canonical metadata, Open Graph previews, and structured data', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await expect(page).toHaveTitle('LiteTube | YouTube client for music mixes and playlists');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://ltube.vercel.app'
+  );
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index, follow');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    'LiteTube | YouTube client for music mixes and playlists'
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    'https://ltube.vercel.app/og-default.png'
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    'content',
+    'summary_large_image'
+  );
+  await expect(
+    page.getByText('Search YouTube videos and playlists, save favorites in your browser')
+  ).toBeVisible();
+
+  const homeLd = JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').first().textContent()) ?? '{}'
+  );
+  expect(homeLd['@graph'].map((node: { '@type': string }) => node['@type'])).toEqual([
+    'WebSite',
+    'WebApplication',
+  ]);
+
+  await page.goto('/?q=lxst');
+  await expect(page).toHaveTitle('Search: lxst | LiteTube');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://ltube.vercel.app/?q=lxst'
+  );
+
+  await page.goto('/favorites');
+  await expect(page).toHaveTitle('Favorites | LiteTube');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
+
+  await page.goto('/playlist?list=PLtest0000000001');
+  await expect(page).toHaveTitle('LXST CXNTURY — Kolekcija | LiteTube');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    'LXST CXNTURY — Kolekcija | LiteTube'
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /i\.ytimg\.com/
+  );
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://ltube.vercel.app/playlist?list=PLtest0000000001'
+  );
+  const playlistLd = JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').first().textContent()) ?? '{}'
+  );
+  expect(playlistLd['@type']).toBe('CollectionPage');
+  expect(playlistLd.mainEntity.numberOfItems).toBe(3);
+
+  await page.goto('/watch?v=vidTrend001&q=trending%20music&mode=repeat');
+  await expect(page).toHaveTitle('Midnight Drive Mix | LiteTube');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://ltube.vercel.app/watch?v=vidTrend001'
+  );
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute(
+    'content',
+    'video.other'
+  );
+  const videoLd = JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').first().textContent()) ?? '{}'
+  );
+  expect(videoLd).toMatchObject({
+    '@type': 'VideoObject',
+    name: 'Midnight Drive Mix',
+    uploadDate: '2026-01-02T03:04:05Z',
+    embedUrl: 'https://www.youtube-nocookie.com/embed/vidTrend001',
+  });
+
+  await page.goto('/about');
+  await expect(page).toHaveTitle('About | LiteTube');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    'About | LiteTube'
+  );
+  const aboutLd = JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').first().textContent()) ?? '{}'
+  );
+  expect(aboutLd).toMatchObject({
+    '@type': 'AboutPage',
+    mainEntity: { '@type': 'Person', name: 'Aļģis Bernatovičs' },
+  });
+});
+
+test('serves crawl rules and the indexable sitemap', async ({ page }) => {
+  const robots = await page.request.get('/robots.txt');
+  expect(robots.ok()).toBe(true);
+  const robotsText = await robots.text();
+  expect(robotsText).toContain('Allow: /');
+  expect(robotsText).toContain('Disallow: /api/');
+  expect(robotsText).toContain('Sitemap: https://ltube.vercel.app/sitemap.xml');
+
+  const sitemap = await page.request.get('/sitemap.xml');
+  expect(sitemap.ok()).toBe(true);
+  const sitemapText = await sitemap.text();
+  expect(sitemapText).toContain('<loc>https://ltube.vercel.app/</loc>');
+  expect(sitemapText).toContain('<loc>https://ltube.vercel.app/trending</loc>');
+  expect(sitemapText).toContain('<loc>https://ltube.vercel.app/about</loc>');
+  expect(sitemapText).not.toContain('/favorites');
+});
+
 test.describe('mobile layout', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
