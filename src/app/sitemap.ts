@@ -18,16 +18,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
-      url: getCanonicalUrl('/favorites'),
-      lastModified: updatedAt,
-      changeFrequency: 'weekly',
-      priority: 0.4,
-    },
-    {
       url: getCanonicalUrl('/about'),
       lastModified: updatedAt,
       changeFrequency: 'monthly',
-      priority: 0.5,
+      priority: 0.6,
     },
   ];
 }

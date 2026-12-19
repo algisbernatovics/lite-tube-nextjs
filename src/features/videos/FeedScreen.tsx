@@ -138,6 +138,13 @@ export async function FeedScreen({
         activeQuery={normalized}
       />
 
+      {!normalized ? (
+        <p className="max-w-2xl font-body text-body-md text-on-surface-variant text-pretty">
+          Search YouTube videos and playlists, save favorites in your browser, and play mixes
+          with None, Repeat, or Shuffle.
+        </p>
+      ) : null}
+
       {isEmpty ? (
         <EmptyState
           icon={<SearchX aria-hidden="true" className="size-7" />}

@@ -15,6 +15,10 @@ export type ParsedYouTubeInput =
   | { kind: 'video'; videoId: string; playlistId?: string }
   | { kind: 'playlist'; playlistId: string };
 
+export function getSingleParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export function isYouTubeVideoId(value: unknown): value is string {
   return typeof value === 'string' && YOUTUBE_VIDEO_ID_PATTERN.test(value);
 }

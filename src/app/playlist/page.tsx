@@ -3,9 +3,11 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { cache } from 'react';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/button';
 import { VideoCard } from '@/features/videos/VideoCard';
+import { createMetadata, playlistDescription, playlistJsonLd } from '@/lib/seo';
 import { buildWatchHref } from '@/lib/watch-url';
 import { getPlaylist, YouTubeError } from '@/lib/youtube';
 import { isYouTubePlaylistId } from '@/lib/youtube/input';
@@ -24,29 +26,34 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const playlistId = firstParam((await searchParams).list);
 
   if (!isYouTubePlaylistId(playlistId)) {
-    return {
+    return createMetadata({
       title: 'Playlist',
       description: 'Play a YouTube playlist on LiteTube.',
-      alternates: { canonical: '/playlist' },
-    };
+      path: '/playlist',
+      index: false,
+    });
   }
 
-  const canonical = `/playlist?list=${encodeURIComponent(playlistId)}`;
+  const canonicalPath = `/playlist?list=${encodeURIComponent(playlistId)}`;
 
   try {
     const playlist = await getPlaylistCached(playlistId);
 
-    return {
+    return createMetadata({
       title: playlist.title,
-      description: `Play ${playlist.title} by ${playlist.channelTitle} on LiteTube.`,
-      alternates: { canonical },
-    };
+      description: playlistDescription(playlist),
+      path: canonicalPath,
+      images: playlist.thumbnailUrl
+        ? [{ url: playlist.thumbnailUrl, alt: playlist.title }]
+        : undefined,
+    });
   } catch {
-    return {
+    return createMetadata({
       title: 'Playlist',
       description: 'Play a YouTube playlist on LiteTube.',
-      alternates: { canonical },
-    };
+      path: canonicalPath,
+      index: false,
+    });
   }
 }
 
@@ -108,7 +115,9 @@ export default async function PlaylistPage({ searchParams }: Props) {
   const firstItem = playlist.items[0];
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6">
+    <>
+      <JsonLd data={playlistJsonLd(playlist)} />
+      <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <div>
         <Link
           href="/"
@@ -203,6 +212,7 @@ export default async function PlaylistPage({ searchParams }: Props) {
           }
         />
       )}
-    </div>
+      </div>
+    </>
   );
 }

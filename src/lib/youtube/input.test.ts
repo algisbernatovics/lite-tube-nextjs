@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatDuration,
   formatViewCount,
+  getSingleParam,
   isYouTubePlaylistId,
   isYouTubeVideoId,
   normalizeSearchQuery,
@@ -20,6 +21,14 @@ describe('isYouTubeVideoId', () => {
     expect(isYouTubeVideoId('short')).toBe(false);
     expect(isYouTubeVideoId('dQw4w9WgXcQ!')).toBe(false);
     expect(isYouTubeVideoId(null)).toBe(false);
+  });
+});
+
+describe('getSingleParam', () => {
+  it('normalizes arrays and undefined values', () => {
+    expect(getSingleParam('one')).toBe('one');
+    expect(getSingleParam(['first', 'second'])).toBe('first');
+    expect(getSingleParam(undefined)).toBeUndefined();
   });
 });
 

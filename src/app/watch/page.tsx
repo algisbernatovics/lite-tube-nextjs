@@ -2,9 +2,15 @@ import { VideoOff } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/button';
 import { WatchClient, type WatchPlaylistContext } from '@/features/watch/WatchClient';
+import {
+  createMetadata,
+  videoDescription,
+  videoJsonLd,
+} from '@/lib/seo';
 import { parsePlaybackMode } from '@/lib/watch-url';
 import { getPlaylist, getVideo, searchVideos, YouTubeError } from '@/lib/youtube';
 import {
@@ -48,43 +54,33 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const videoId = firstParam(params.v);
 
   if (!isYouTubeVideoId(videoId)) {
-    return {
+    return createMetadata({
       title: 'Watch',
       description: 'Watch videos on LiteTube.',
-      alternates: { canonical: '/watch' },
-    };
+      path: '/watch',
+      index: false,
+    });
   }
 
-  const canonical = `/watch?v=${videoId}`;
+  const canonicalPath = `/watch?v=${videoId}`;
 
   try {
     const video = await getVideoCached(videoId);
-    const description = video.description.slice(0, 160) || `Watch ${video.title} on LiteTube.`;
 
-    return {
+    return createMetadata({
       title: video.title,
-      description,
-      alternates: { canonical },
-      openGraph: {
-        type: 'video.other',
-        title: video.title,
-        description,
-        url: canonical,
-        images: [{ url: video.thumbnailUrl, alt: video.title }],
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title: video.title,
-        description,
-        images: [video.thumbnailUrl],
-      },
-    };
+      description: videoDescription(video),
+      path: canonicalPath,
+      type: 'video.other',
+      images: [{ url: video.thumbnailUrl, alt: video.title }],
+    });
   } catch {
-    return {
+    return createMetadata({
       title: 'Watch',
       description: 'Watch videos on LiteTube.',
-      alternates: { canonical },
-    };
+      path: canonicalPath,
+      index: false,
+    });
   }
 }
 
@@ -174,13 +170,18 @@ export default async function WatchPage({ searchParams }: Props) {
     playlist = { kind: 'youtube', id: youtubePlaylistId, title: queue.playlistTitle };
   }
 
+  const structuredData = videoJsonLd(video);
+
   return (
-    <WatchClient
-      initialVideo={video}
-      query={playlist ? undefined : query}
-      playlist={playlist}
-      queueIds={queue.ids}
-      initialMode={mode}
-    />
+    <>
+      {structuredData ? <JsonLd data={structuredData} /> : null}
+      <WatchClient
+        initialVideo={video}
+        query={playlist ? undefined : query}
+        playlist={playlist}
+        queueIds={queue.ids}
+        initialMode={mode}
+      />
+    </>
   );
 }

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import packageJson from '../../../package.json';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { buttonStyles } from '@/components/ui/button';
+import { aboutJsonLd, createMetadata } from '@/lib/seo';
 import {
   CONTACT_EMAIL,
   GITHUB_URL,
@@ -10,14 +12,12 @@ import {
   REPOSITORY_URL,
 } from '@/lib/site';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createMetadata({
   title: 'About',
   description:
     'How LiteTube handles playback, YouTube data, local favorites, and themes.',
-  alternates: {
-    canonical: '/about',
-  },
-};
+  path: '/about',
+});
 
 const PRINCIPLES = [
   {
@@ -36,7 +36,9 @@ const PRINCIPLES = [
 
 export default function AboutPage() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8">
+    <>
+      <JsonLd data={aboutJsonLd()} />
+      <div className="mx-auto flex max-w-3xl flex-col gap-8">
       <section className="flex flex-col gap-2">
         <h1 className="font-headline text-headline-lg text-on-surface text-balance">
           About LiteTube
@@ -165,6 +167,7 @@ export default function AboutPage() {
           </Link>
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }

@@ -4,7 +4,12 @@ import type { ReactNode } from 'react';
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics';
 import { AppShell } from '@/components/layout/AppShell';
 import { THEME_BOOTSTRAP_SCRIPT } from '@/features/theme/theme-script';
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
+import {
+  DEFAULT_OG_IMAGE,
+  HOME_DESCRIPTION,
+  HOME_TITLE,
+} from '@/lib/seo';
+import { SITE_NAME, SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const alata = Alata({
@@ -30,10 +35,10 @@ const splineSansMono = Spline_Sans_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: SITE_NAME,
+    default: HOME_TITLE,
     template: `%s | ${SITE_NAME}`,
   },
-  description: SITE_DESCRIPTION,
+  description: HOME_DESCRIPTION,
   applicationName: SITE_NAME,
   alternates: {
     canonical: '/',
@@ -42,13 +47,16 @@ export const metadata: Metadata = {
     type: 'website',
     url: SITE_URL,
     siteName: SITE_NAME,
-    title: SITE_NAME,
-    description: SITE_DESCRIPTION,
+    locale: 'en_US',
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
-    title: SITE_NAME,
-    description: SITE_DESCRIPTION,
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE.url],
   },
   robots: {
     index: true,
