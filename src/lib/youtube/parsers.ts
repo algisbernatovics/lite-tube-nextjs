@@ -748,6 +748,34 @@ export function parsePlaylistPage(html: string, playlistId: string): PlaylistDet
     }
   }
 
+  if (items.length < MAX_PLAYLIST_ITEMS) {
+    for (const candidate of collectByKey(data, 'lockupViewModel')) {
+      if (!isRecord(candidate)) {
+        continue;
+      }
+
+      const video = parseLockupVideo(candidate);
+
+      if (!video || seen.has(video.id)) {
+        continue;
+      }
+
+      seen.add(video.id);
+      items.push({
+        videoId: video.id,
+        title: video.title,
+        channelTitle: video.channelTitle,
+        thumbnailUrl: video.thumbnailUrl,
+        durationSeconds: video.durationSeconds,
+        position: items.length + 1,
+      });
+
+      if (items.length === MAX_PLAYLIST_ITEMS) {
+        break;
+      }
+    }
+  }
+
   const stats = recordField(primary, 'stats');
   const firstStat = Array.isArray(stats) ? stats[0] : undefined;
   const countFromStats = parseCountText(textFromRuns(firstStat));

@@ -124,6 +124,37 @@ export function getNextTrackId(
   return { videoId: null, shuffleOrder: null };
 }
 
+export function findNextPlayableTrack(
+  request: PlaybackRequest,
+  excludedIds: ReadonlySet<string>,
+  rng: RandomSource = Math.random
+): { videoId: string | null; shuffleOrder: string[] | null; skipped: number } {
+  let state = request;
+  let skipped = 0;
+  const attempts = uniqueQueueIds(request.queueIds).length;
+
+  for (let index = 0; index < attempts; index += 1) {
+    const step = getNextTrackId(state, rng);
+
+    if (!step.videoId) {
+      return { videoId: null, shuffleOrder: step.shuffleOrder, skipped };
+    }
+
+    if (!excludedIds.has(step.videoId)) {
+      return { videoId: step.videoId, shuffleOrder: step.shuffleOrder, skipped };
+    }
+
+    skipped += 1;
+    state = {
+      ...state,
+      currentId: step.videoId,
+      shuffleOrder: step.shuffleOrder,
+    };
+  }
+
+  return { videoId: null, shuffleOrder: state.shuffleOrder, skipped };
+}
+
 export function getPreviousTrackId(request: PlaybackRequest): string | null {
   const queue = uniqueQueueIds(request.queueIds);
 

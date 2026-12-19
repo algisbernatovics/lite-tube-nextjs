@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createShuffleOrder, getNextTrackId, getPreviousTrackId } from './playback';
+import {
+  createShuffleOrder,
+  findNextPlayableTrack,
+  getNextTrackId,
+  getPreviousTrackId,
+} from './playback';
 
 const queue = ['a', 'b', 'c', 'd'];
 
@@ -91,6 +96,38 @@ describe('playback modes', () => {
         request({ currentId, mode: 'shuffle', shuffleOrder: next.shuffleOrder })
       )
     ).toBe('b');
+  });
+
+  it('skips excluded unavailable videos and returns the next playable one', () => {
+    const result = findNextPlayableTrack(request(), new Set(['c']));
+    expect(result).toEqual({ videoId: 'd', shuffleOrder: null, skipped: 1 });
+  });
+
+  it('stops when every queued video is unavailable', () => {
+    const result = findNextPlayableTrack(
+      request({ currentId: 'a', mode: 'repeat' }),
+      new Set(queue)
+    );
+    expect(result.videoId).toBeNull();
+    expect(result.skipped).toBe(queue.length);
+  });
+
+  it('finds a playable shuffled video while skipping excluded ones', () => {
+    const rng = seededRandom(13);
+    const result = findNextPlayableTrack(
+      request({ mode: 'shuffle' }),
+      new Set(['b', 'c', 'd']),
+      rng
+    );
+    expect(result.videoId).toBe('a');
+    expect(result.skipped).toBeGreaterThanOrEqual(1);
+    expect(result.shuffleOrder).toContain('a');
+  });
+
+  it('returns null for an empty queue when finding a playable track', () => {
+    expect(
+      findNextPlayableTrack(request({ queueIds: [] }), new Set(['a']))
+    ).toEqual({ videoId: null, shuffleOrder: null, skipped: 0 });
   });
 
   it('keeps a single-item queue replayable in repeat and shuffle modes', () => {

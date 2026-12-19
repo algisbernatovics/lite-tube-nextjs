@@ -243,6 +243,66 @@ describe('parsePlaylistPage', () => {
     });
   });
 
+  it('parses modern lockup-based playlist pages', () => {
+    const html = page({
+      metadata: { playlistMetadataRenderer: { title: 'Kolekcija' } },
+      list: {
+        contents: [
+          {
+            lockupViewModel: {
+              contentId: VIDEO_ID,
+              contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+              contentImage: {
+                thumbnailViewModel: {
+                  image: {
+                    sources: [{ url: `https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg` }],
+                  },
+                  overlays: [
+                    {
+                      thumbnailBottomOverlayViewModel: {
+                        badges: [{ thumbnailBadgeViewModel: { text: '4:05' } }],
+                      },
+                    },
+                  ],
+                },
+              },
+              metadata: {
+                lockupMetadataViewModel: {
+                  title: { content: 'Lockup track' },
+                  metadata: {
+                    contentMetadataViewModel: {
+                      metadataRows: [
+                        { metadataParts: [{ text: { content: 'LXST CXNTURY' } }] },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    expect(parsePlaylistPage(html, PLAYLIST_ID)).toEqual({
+      id: PLAYLIST_ID,
+      title: 'Kolekcija',
+      channelTitle: 'YouTube',
+      thumbnailUrl: `https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg`,
+      videoCount: 1,
+      items: [
+        {
+          videoId: VIDEO_ID,
+          title: 'Lockup track',
+          channelTitle: 'LXST CXNTURY',
+          thumbnailUrl: `https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg`,
+          durationSeconds: 245,
+          position: 1,
+        },
+      ],
+    });
+  });
+
   it('returns null when the page has no playlist data', () => {
     expect(parsePlaylistPage('<html></html>', PLAYLIST_ID)).toBeNull();
     expect(parsePlaylistPage(page({ metadata: {} }), PLAYLIST_ID)).toBeNull();

@@ -18,6 +18,7 @@ Live app: [ltube.vercel.app](https://ltube.vercel.app)
 - Choose **None**, **Repeat**, or **Shuffle** playback for YouTube playlists and local favorites. The mode is kept in the watch URL.
 - Save favorites locally, remove them individually or clear the list, and keep saved videos across tabs. Favorites include **Play all** and use the same playlist controls.
 - Resume playback after the last queue item with a replay control instead of YouTube's end screen.
+- Skip videos the embedded player cannot play, such as age-restricted videos or videos with embedding disabled. A short notice names the skipped video, and if none remain the player links to YouTube instead of looping.
 - Open timestamped descriptions as seekable chapters when the video metadata includes them.
 - Share the current watch URL through the Web Share API or copy it to the clipboard.
 - Switch between dark and light themes with the choice stored in the browser.
@@ -98,7 +99,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Testing
 
-Unit and component tests cover YouTube input and URL parsing, video and playlist response parsing, API and fallback routing, playlist pagination, chapter parsing, playback modes including seeded shuffle, playlist controls, favorites validation and storage, share fallback behavior, and the store behind favorites.
+Unit and component tests cover YouTube input and URL parsing, video and playlist response parsing, API and fallback routing, playlist pagination, chapter parsing, playback modes including seeded shuffle, skipping unembeddable videos without loops, playlist controls, favorites validation and storage, share fallback behavior, and the store behind favorites.
 
 `npm run test:e2e` starts a local fixture server and a Next.js development server. The fixture server replaces the YouTube API through `YOUTUBE_API_BASE_URL` and `YOUTUBE_WEB_ORIGIN`, so browser tests do not call YouTube and do not require an API key. Install Chromium once before running them:
 

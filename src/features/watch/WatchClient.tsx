@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, RotateCcw, Share2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, RotateCcw, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { YouTubePlayer } from 'react-youtube';
@@ -14,7 +14,7 @@ import {
   type PlaybackMode,
 } from '@/lib/watch-url';
 import { parseChapters, type Chapter } from './chapters';
-import { getNextTrackId, getPreviousTrackId } from './playback';
+import { findNextPlayableTrack, getNextTrackId, getPreviousTrackId } from './playback';
 import { PlaylistBar } from './PlaylistBar';
 import { shareOrCopy } from './share';
 import { allowIframeAutoplay, YouTubePlayerView } from './YouTubePlayer';
@@ -26,6 +26,7 @@ export type WatchPlaylistContext =
   | { kind: 'youtube'; id: string; title: string };
 
 const YOUTUBE_STATE_ENDED = 0;
+const EMBED_BLOCKED_ERROR_CODES = new Set([100, 101, 150]);
 
 function ChaptersPanel({
   chapters,
@@ -93,15 +94,23 @@ export function WatchClient({
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const [mode, setMode] = useState<PlaybackMode>(initialMode);
   const [shuffleOrder, setShuffleOrder] = useState<string[] | null>(null);
+  const [skippedNotice, setSkippedNotice] = useState<string | null>(null);
+  const [playerFailure, setPlayerFailure] = useState<{ code: number } | null>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
   const shareTimerRef = useRef<number | null>(null);
+  const skippedNoticeTimerRef = useRef<number | null>(null);
   const metadataRequestRef = useRef(0);
+  const failedVideoIdsRef = useRef<Set<string>>(new Set());
   const { favorites } = useFavorites();
 
   useEffect(() => {
     return () => {
       if (shareTimerRef.current != null) {
         window.clearTimeout(shareTimerRef.current);
+      }
+
+      if (skippedNoticeTimerRef.current != null) {
+        window.clearTimeout(skippedNoticeTimerRef.current);
       }
     };
   }, []);
@@ -143,6 +152,23 @@ export function WatchClient({
         : query
           ? `/?q=${encodeURIComponent(query)}`
           : '/';
+  const youtubeWatchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(currentVideoId)}${
+    playlist?.kind === 'youtube'
+      ? `&list=${encodeURIComponent(playlist.id)}`
+      : ''
+  }`;
+
+  function showSkippedNotice(title: string) {
+    if (skippedNoticeTimerRef.current != null) {
+      window.clearTimeout(skippedNoticeTimerRef.current);
+    }
+
+    setSkippedNotice(title);
+    skippedNoticeTimerRef.current = window.setTimeout(
+      () => setSkippedNotice(null),
+      5000
+    );
+  }
 
   function loadNextVideo(
     targetVideoId: string,
@@ -154,6 +180,7 @@ export function WatchClient({
     }
 
     setEnded(false);
+    setPlayerFailure(null);
     setShareStatus('idle');
     setCurrentVideoId(targetVideoId);
     setVideo(null);
@@ -240,6 +267,31 @@ export function WatchClient({
     }
 
     loadNextVideo(previousVideoId, player);
+  }
+
+  function handlePlayerError(code: number, player?: YouTubePlayer) {
+    if (!EMBED_BLOCKED_ERROR_CODES.has(code)) {
+      setEnded(false);
+      setPlayerFailure({ code });
+      return;
+    }
+
+    failedVideoIdsRef.current.add(currentVideoId);
+    const step = findNextPlayableTrack(playbackRequest, failedVideoIdsRef.current);
+    const targetPlayer = player ?? playerRef.current;
+
+    if (
+      step.videoId &&
+      step.videoId !== currentVideoId &&
+      targetPlayer
+    ) {
+      showSkippedNotice(video?.title ?? currentVideoId);
+      loadNextVideo(step.videoId, targetPlayer, step.shuffleOrder);
+      return;
+    }
+
+    setEnded(false);
+    setPlayerFailure({ code });
   }
 
   function handleModeChange(nextMode: PlaybackMode) {
@@ -341,8 +393,34 @@ export function WatchClient({
             playerRef.current = player;
           }}
           onStateChange={handleStateChange}
+          onError={handlePlayerError}
         >
-          {ended ? (
+          {playerFailure ? (
+            <div
+              role="alert"
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0E1015]/95 px-4 text-center text-[#F3F4F6]"
+            >
+              <p className="font-title text-title-lg">
+                {EMBED_BLOCKED_ERROR_CODES.has(playerFailure.code)
+                  ? "This video can't be embedded"
+                  : 'Playback failed in this browser'}
+              </p>
+              <p className="max-w-sm font-body text-body-sm text-[#D1D5DB]">
+                {EMBED_BLOCKED_ERROR_CODES.has(playerFailure.code)
+                  ? 'It may be age-restricted or have embedding disabled by its owner.'
+                  : 'Try reloading the page, or open the video on YouTube.'}
+              </p>
+              <a
+                href={youtubeWatchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 inline-flex items-center gap-2 rounded-full bg-[#FF544C] px-5 py-2 font-label text-label-lg text-[#1C0404] transition-transform duration-[120ms] ease-out hover:scale-105"
+              >
+                <ExternalLink aria-hidden="true" className="size-[18px]" />
+                Watch on YouTube
+              </a>
+            </div>
+          ) : ended ? (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#0E1015]/85 text-[#F3F4F6]">
               <button
                 type="button"
@@ -356,6 +434,17 @@ export function WatchClient({
           ) : null}
         </YouTubePlayerView>
       </section>
+
+      {skippedNotice ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-md border border-outline-variant bg-surface-low px-4 py-2 font-body text-body-sm text-on-surface-variant"
+        >
+          Skipped <span className="text-on-surface">{skippedNotice}</span> because it can&apos;t be
+          embedded.
+        </p>
+      ) : null}
 
       {playlist && playlistTitle ? (
         <PlaylistBar

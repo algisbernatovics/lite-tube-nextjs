@@ -13,6 +13,7 @@ export interface YouTubePlayerProps {
   title: string;
   onReady?: (player: YouTubePlayer) => void;
   onStateChange?: (state: number, player: YouTubePlayer) => void;
+  onError?: (code: number, player: YouTubePlayer) => void;
   children?: ReactNode;
 }
 
@@ -52,6 +53,7 @@ export function YouTubePlayerView({
   title,
   onReady,
   onStateChange,
+  onError,
   children,
 }: YouTubePlayerProps) {
   return (
@@ -67,6 +69,9 @@ export function YouTubePlayerView({
         }}
         onStateChange={(event) => {
           onStateChange?.(event.data, event.target);
+        }}
+        onError={(event) => {
+          onError?.(event.data, event.target);
         }}
       />
       {children}

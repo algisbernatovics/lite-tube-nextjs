@@ -17,6 +17,7 @@ type FakePlayer = {
 const bridge = vi.hoisted(() => ({
   onReady: null as null | ((player: FakePlayer) => void),
   onStateChange: null as null | ((state: number, player: FakePlayer) => void),
+  onError: null as null | ((code: number, player: FakePlayer) => void),
 }));
 
 vi.mock('./YouTubePlayer', () => ({
@@ -24,14 +25,17 @@ vi.mock('./YouTubePlayer', () => ({
   YouTubePlayerView: ({
     onReady,
     onStateChange,
+    onError,
     children,
   }: {
     onReady?: (player: FakePlayer) => void;
     onStateChange?: (state: number, player: FakePlayer) => void;
+    onError?: (code: number, player: FakePlayer) => void;
     children?: ReactNode;
   }) => {
     bridge.onReady = onReady ?? null;
     bridge.onStateChange = onStateChange ?? null;
+    bridge.onError = onError ?? null;
     return <div data-testid="player">{children}</div>;
   },
 }));
@@ -79,10 +83,17 @@ function endVideo() {
   });
 }
 
+function playerError(code: number) {
+  act(() => {
+    bridge.onError?.(code, player);
+  });
+}
+
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
   bridge.onReady = null;
   bridge.onStateChange = null;
+  bridge.onError = null;
   clearFavorites();
 
   player = {
@@ -214,5 +225,89 @@ describe('WatchClient playlist playback', () => {
     await waitFor(() =>
       expect(window.location.search).toBe(`?v=${VIDEO_B}&list=favorites`)
     );
+  });
+
+  it('skips an age-restricted embedded video with error 150 and continues the playlist', async () => {
+    render(
+      <WatchClient
+        initialVideo={video(VIDEO_A, 'Age restricted video')}
+        playlist={{ kind: 'youtube', id: PLAYLIST_ID, title: 'Test playlist' }}
+        queueIds={[VIDEO_A, VIDEO_B, VIDEO_C]}
+      />
+    );
+
+    connectPlayer();
+    playerError(150);
+
+    expect(player.loadVideoById).toHaveBeenCalledWith(VIDEO_B);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /Skipped Age restricted video because it can't be embedded/
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: `Video ${VIDEO_B}` })).toBeVisible()
+    );
+    expect(screen.getByText('2 of 3')).toBeVisible();
+    expect(window.location.search).toBe(`?v=${VIDEO_B}&list=${PLAYLIST_ID}`);
+  });
+
+  it('stops with a YouTube fallback when every queued video cannot be embedded', async () => {
+    render(
+      <WatchClient
+        initialVideo={video(VIDEO_A, 'First blocked')}
+        playlist={{ kind: 'youtube', id: PLAYLIST_ID, title: 'Test playlist' }}
+        queueIds={[VIDEO_A, VIDEO_B]}
+      />
+    );
+
+    connectPlayer();
+    playerError(150);
+    expect(player.loadVideoById).toHaveBeenCalledTimes(1);
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: `Video ${VIDEO_B}` })).toBeVisible()
+    );
+    playerError(150);
+
+    expect(screen.getByRole('alert')).toHaveTextContent("This video can't be embedded");
+    const fallback = screen.getByRole('link', { name: 'Watch on YouTube' });
+    expect(fallback).toHaveAttribute(
+      'href',
+      `https://www.youtube.com/watch?v=${VIDEO_B}&list=${PLAYLIST_ID}`
+    );
+    expect(player.loadVideoById).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not loop forever when a single-item queue is unembeddable', () => {
+    render(
+      <WatchClient
+        initialVideo={video(VIDEO_A)}
+        playlist={{ kind: 'youtube', id: PLAYLIST_ID, title: 'Test playlist' }}
+        queueIds={[VIDEO_A]}
+        initialMode="repeat"
+      />
+    );
+
+    connectPlayer();
+    playerError(150);
+
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(player.loadVideoById).not.toHaveBeenCalled();
+  });
+
+  it('shows a playback error without auto-skipping on non-embed player errors', () => {
+    render(
+      <WatchClient
+        initialVideo={video(VIDEO_A)}
+        playlist={{ kind: 'youtube', id: PLAYLIST_ID, title: 'Test playlist' }}
+        queueIds={[VIDEO_A, VIDEO_B]}
+      />
+    );
+
+    connectPlayer();
+    playerError(5);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Playback failed in this browser');
+    expect(player.loadVideoById).not.toHaveBeenCalled();
   });
 });
