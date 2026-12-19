@@ -4,6 +4,8 @@ export const SITE_DESCRIPTION =
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || 'https://ltube.vercel.app';
 export const REPOSITORY_URL = 'https://github.com/algisbernatovics/lite-tube-nextjs';
+export const GITHUB_URL = 'https://github.com/algisbernatovics';
+export const LINKEDIN_URL = 'https://www.linkedin.com/in/algisbernatovics';
 
 export function getCanonicalUrl(path = '/') {
   return new URL(path, `${SITE_URL}/`).toString();

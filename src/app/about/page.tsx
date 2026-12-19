@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import packageJson from '../../../package.json';
 import { buttonStyles } from '@/components/ui/button';
-import { REPOSITORY_URL } from '@/lib/site';
+import { GITHUB_URL, LINKEDIN_URL, REPOSITORY_URL } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -39,6 +39,50 @@ export default function AboutPage() {
           playlists. Search, save, and watch without recommendations or comments crowding the
           page.
         </p>
+      </section>
+
+      <section
+        aria-label="About the founder"
+        className="flex flex-col gap-4 rounded-lg border border-outline-variant bg-surface-low p-6"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-headline text-headline-md text-on-surface">
+            Built by Aļģis Bernatovičs
+          </h2>
+          <span className="font-body text-body-sm text-on-surface-variant">Dobele, Latvia</span>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <p className="max-w-prose font-body text-body-md text-on-surface-variant text-pretty">
+            I&apos;m Aļģis Bernatovičs, a full-stack web developer based in Dobele, Latvia. Most
+            days I build with PHP/Laravel, Go, and Next.js, and at home I run local language
+            models on a dual-GPU Linux desktop.
+          </p>
+          <p className="max-w-prose font-body text-body-md text-on-surface-variant text-pretty">
+            I built LiteTube because YouTube has too many ads and too much clutter. I wanted a
+            fast, focused place to search, save, and let music playlists run without
+            distractions.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 pt-1">
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-sm font-label text-label-md text-on-surface-variant transition-colors duration-[120ms] ease-out hover:text-primary hover:underline"
+          >
+            GitHub
+          </a>
+          <a
+            href={LINKEDIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-sm font-label text-label-md text-on-surface-variant transition-colors duration-[120ms] ease-out hover:text-primary hover:underline"
+          >
+            LinkedIn
+          </a>
+        </div>
       </section>
 
       <section
@@ -82,7 +126,7 @@ export default function AboutPage() {
 
         <p className="max-w-prose font-body text-body-sm text-on-surface-variant text-pretty">
           Video playback and metadata are provided by YouTube. LiteTube is an independent
-          interface and is not affiliated with YouTube.
+          project and is not affiliated with, endorsed by, or connected to YouTube or Google.
         </p>
 
         <div className="flex items-center gap-4">
