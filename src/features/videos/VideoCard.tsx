@@ -2,15 +2,18 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { formatDuration } from '@/lib/youtube/input';
 import type { SearchVideo } from '@/lib/youtube/types';
+import { cn } from '@/lib/utils';
 
 export function VideoCard({
   video,
   href,
   priority = false,
+  reserveActionSpace = false,
 }: {
   video: SearchVideo;
   href: string;
   priority?: boolean;
+  reserveActionSpace?: boolean;
 }) {
   const duration = formatDuration(video.durationSeconds);
 
@@ -36,7 +39,7 @@ export function VideoCard({
           </span>
         ) : null}
       </div>
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className={cn('flex min-w-0 flex-col gap-1', reserveActionSpace && 'pr-8')}>
         <h2 className="line-clamp-2 font-title text-title-md text-on-surface text-balance transition-colors duration-[120ms] ease-out group-hover:text-primary">
           {video.title}
         </h2>

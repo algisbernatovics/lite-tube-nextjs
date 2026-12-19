@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { YouTubePlayer } from 'react-youtube';
 import { buttonStyles } from '@/components/ui/button';
+import { SaveButton } from '@/features/favorites/SaveButton';
+import { useFavorites } from '@/features/favorites/store';
 import { formatDuration, formatViewCount } from '@/lib/youtube/input';
 import type { VideoDetails } from '@/lib/youtube/types';
 import { buildWatchHref, type WatchPlaylist } from '@/lib/watch-url';
@@ -83,6 +85,7 @@ export function WatchClient({
   const playerRef = useRef<YouTubePlayer | null>(null);
   const shareTimerRef = useRef<number | null>(null);
   const metadataRequestRef = useRef(0);
+  const { favorites } = useFavorites();
 
   useEffect(() => {
     return () => {
@@ -92,7 +95,9 @@ export function WatchClient({
     };
   }, []);
 
-  const nextVideoId = getNextVideoId(currentVideoId, queueIds);
+  const effectiveQueueIds =
+    playlist === 'favorites' ? favorites.map((favorite) => favorite.id) : queueIds;
+  const nextVideoId = getNextVideoId(currentVideoId, effectiveQueueIds);
   const chapters = video ? parseChapters(video.description) : [];
   const views = formatViewCount(video?.viewCount);
   const backHref = playlist ? '/favorites' : query ? `/?q=${encodeURIComponent(query)}` : '/';
@@ -293,6 +298,7 @@ export function WatchClient({
               </div>
 
               <div className="flex items-center gap-2">
+                <SaveButton video={video} />
                 <button
                   type="button"
                   onClick={handleShare}
