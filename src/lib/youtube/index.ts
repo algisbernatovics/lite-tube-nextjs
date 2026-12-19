@@ -8,6 +8,15 @@ const service = createYouTubeService({
 });
 
 export const searchVideos = service.searchVideos;
+export const searchCatalog = service.searchCatalog;
 export const getVideo = service.getVideo;
+export const getPlaylist = service.getPlaylist;
 export { YouTubeError };
-export type { SearchVideo, VideoDetails } from './types';
+export type {
+  PlaylistDetails,
+  PlaylistItem,
+  PlaylistSummary,
+  SearchCatalog,
+  SearchVideo,
+  VideoDetails,
+} from './types';

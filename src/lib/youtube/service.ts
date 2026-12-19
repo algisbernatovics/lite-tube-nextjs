@@ -1,21 +1,40 @@
-import { isYouTubeVideoId, normalizeSearchQuery } from './input';
+import {
+  isYouTubePlaylistId,
+  isYouTubeVideoId,
+  normalizeSearchQuery,
+} from './input';
 import {
   extractInitialData,
   parseApiDurations,
-  parseApiSearchResponse,
+  parseApiPlaylistCounts,
+  parseApiPlaylistHeader,
+  parseApiPlaylistItems,
+  parseApiSearchCatalog,
   parseApiVideoResponse,
   parseOEmbedVideo,
-  parseSearchPage,
+  parsePlaylistPage,
+  parseSearchCatalog,
 } from './parsers';
-import type { SearchVideo, VideoDetails } from './types';
+import type {
+  PlaylistDetails,
+  PlaylistItem,
+  SearchCatalog,
+  SearchVideo,
+  VideoDetails,
+} from './types';
 
 const API_BASE_URL = 'https://www.googleapis.com/youtube/v3';
 const YOUTUBE_ORIGIN = 'https://www.youtube.com';
 const REQUEST_TIMEOUT_MS = 8_000;
 const API_MAX_RESULTS = 20;
+const API_CATALOG_MAX_RESULTS = 25;
+const PLAYLIST_PAGE_SIZE = 50;
+const MAX_PLAYLIST_ITEMS = 200;
+const DURATION_BATCH_SIZE = 50;
 
 const SEARCH_REVALIDATE_SECONDS = 300;
 const VIDEO_REVALIDATE_SECONDS = 3600;
+const PLAYLIST_REVALIDATE_SECONDS = 600;
 
 const JSON_HEADERS = {
   Accept: 'application/json',
@@ -85,6 +104,55 @@ async function fetchJson(
   }
 }
 
+async function fetchHtml(
+  fetchImpl: typeof fetch,
+  url: URL
+): Promise<string> {
+  const response = await fetchWithTimeout(fetchImpl, url, {
+    headers: HTML_HEADERS,
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    throw new YouTubeError('YouTube page request failed.', 'unavailable');
+  }
+
+  try {
+    return await response.text();
+  } catch {
+    throw new YouTubeError('YouTube returned an invalid response.', 'unavailable');
+  }
+}
+
+async function addApiVideoDurations(
+  fetchImpl: typeof fetch,
+  apiBaseUrl: string,
+  apiKey: string,
+  videos: SearchVideo[]
+): Promise<SearchVideo[]> {
+  if (videos.length === 0) {
+    return videos;
+  }
+
+  try {
+    const videosUrl = new URL(`${apiBaseUrl}/videos`);
+    videosUrl.searchParams.set('part', 'contentDetails');
+    videosUrl.searchParams.set('id', videos.map((video) => video.id).join(','));
+    videosUrl.searchParams.set('key', apiKey);
+
+    const durations = parseApiDurations(
+      await fetchJson(fetchImpl, videosUrl, SEARCH_REVALIDATE_SECONDS)
+    );
+
+    return videos.map((video) => ({
+      ...video,
+      durationSeconds: durations.get(video.id) ?? video.durationSeconds,
+    }));
+  } catch {
+    return videos;
+  }
+}
+
 async function searchWithApi(
   fetchImpl: typeof fetch,
   apiBaseUrl: string,
@@ -98,65 +166,75 @@ async function searchWithApi(
   searchUrl.searchParams.set('maxResults', String(API_MAX_RESULTS));
   searchUrl.searchParams.set('key', apiKey);
 
-  const results = parseApiSearchResponse(
+  const results = parseApiSearchCatalog(
     await fetchJson(fetchImpl, searchUrl, SEARCH_REVALIDATE_SECONDS)
-  );
+  ).videos;
 
-  if (results.length === 0) {
-    return results;
-  }
-
-  try {
-    const videosUrl = new URL(`${apiBaseUrl}/videos`);
-    videosUrl.searchParams.set('part', 'contentDetails');
-    videosUrl.searchParams.set('id', results.map((video) => video.id).join(','));
-    videosUrl.searchParams.set('key', apiKey);
-
-    const durations = parseApiDurations(
-      await fetchJson(fetchImpl, videosUrl, SEARCH_REVALIDATE_SECONDS)
-    );
-
-    return results.map((video) => ({
-      ...video,
-      durationSeconds: durations.get(video.id) ?? video.durationSeconds,
-    }));
-  } catch {
-    return results;
-  }
+  return addApiVideoDurations(fetchImpl, apiBaseUrl, apiKey, results);
 }
 
-async function searchWithScrape(
+async function searchCatalogWithApi(
+  fetchImpl: typeof fetch,
+  apiBaseUrl: string,
+  apiKey: string,
+  query: string
+): Promise<SearchCatalog> {
+  const searchUrl = new URL(`${apiBaseUrl}/search`);
+  searchUrl.searchParams.set('part', 'snippet');
+  searchUrl.searchParams.set('q', query);
+  searchUrl.searchParams.set('type', 'video,playlist');
+  searchUrl.searchParams.set('maxResults', String(API_CATALOG_MAX_RESULTS));
+  searchUrl.searchParams.set('key', apiKey);
+
+  const catalog = parseApiSearchCatalog(
+    await fetchJson(fetchImpl, searchUrl, SEARCH_REVALIDATE_SECONDS)
+  );
+  const videos = await addApiVideoDurations(fetchImpl, apiBaseUrl, apiKey, catalog.videos);
+  let playlists = catalog.playlists;
+
+  if (playlists.length > 0) {
+    try {
+      const playlistsUrl = new URL(`${apiBaseUrl}/playlists`);
+      playlistsUrl.searchParams.set('part', 'contentDetails');
+      playlistsUrl.searchParams.set('id', playlists.map((playlist) => playlist.id).join(','));
+      playlistsUrl.searchParams.set('key', apiKey);
+
+      const counts = parseApiPlaylistCounts(
+        await fetchJson(fetchImpl, playlistsUrl, SEARCH_REVALIDATE_SECONDS)
+      );
+
+      playlists = playlists.map((playlist) => ({
+        ...playlist,
+        videoCount: counts.get(playlist.id) ?? playlist.videoCount,
+      }));
+    } catch {
+      // Playlist counts are optional; keep the search cards without them.
+    }
+  }
+
+  return { videos, playlists };
+}
+
+async function searchCatalogWithScrape(
   fetchImpl: typeof fetch,
   webOrigin: string,
   query: string
-): Promise<SearchVideo[]> {
+): Promise<SearchCatalog> {
   const url = new URL(`${webOrigin}/results`);
   url.searchParams.set('search_query', query);
 
-  const response = await fetchWithTimeout(fetchImpl, url, {
-    headers: HTML_HEADERS,
-    cache: 'no-store',
-  });
+  const html = await fetchHtml(fetchImpl, url);
+  const catalog = parseSearchCatalog(html);
 
-  if (!response.ok) {
-    throw new YouTubeError('YouTube search failed.', 'unavailable');
-  }
-
-  let html: string;
-
-  try {
-    html = await response.text();
-  } catch {
-    throw new YouTubeError('YouTube returned an invalid response.', 'unavailable');
-  }
-
-  const results = parseSearchPage(html);
-
-  if (results.length === 0 && extractInitialData(html) === null) {
+  if (
+    catalog.videos.length === 0 &&
+    catalog.playlists.length === 0 &&
+    extractInitialData(html) === null
+  ) {
     throw new YouTubeError('YouTube search response could not be parsed.', 'unavailable');
   }
 
-  return results;
+  return catalog;
 }
 
 async function getVideoWithOEmbed(
@@ -198,6 +276,117 @@ async function getVideoWithOEmbed(
   return video;
 }
 
+async function addPlaylistItemDurations(
+  fetchImpl: typeof fetch,
+  apiBaseUrl: string,
+  apiKey: string,
+  items: PlaylistItem[]
+): Promise<PlaylistItem[]> {
+  const durations = new Map<string, number>();
+  const ids = items.map((item) => item.videoId);
+
+  for (let start = 0; start < ids.length; start += DURATION_BATCH_SIZE) {
+    const batch = ids.slice(start, start + DURATION_BATCH_SIZE);
+
+    try {
+      const url = new URL(`${apiBaseUrl}/videos`);
+      url.searchParams.set('part', 'contentDetails');
+      url.searchParams.set('id', batch.join(','));
+      url.searchParams.set('key', apiKey);
+
+      const batchDurations = parseApiDurations(
+        await fetchJson(fetchImpl, url, PLAYLIST_REVALIDATE_SECONDS)
+      );
+      batchDurations.forEach((duration, id) => durations.set(id, duration));
+    } catch {
+      // Durations are optional; leave them empty for this batch.
+    }
+  }
+
+  return items.map((item) => ({
+    ...item,
+    durationSeconds: durations.get(item.videoId) ?? item.durationSeconds,
+  }));
+}
+
+async function getPlaylistWithApi(
+  fetchImpl: typeof fetch,
+  apiBaseUrl: string,
+  apiKey: string,
+  playlistId: string
+): Promise<PlaylistDetails> {
+  const headerUrl = new URL(`${apiBaseUrl}/playlists`);
+  headerUrl.searchParams.set('part', 'snippet,contentDetails');
+  headerUrl.searchParams.set('id', playlistId);
+  headerUrl.searchParams.set('key', apiKey);
+
+  const header = parseApiPlaylistHeader(
+    await fetchJson(fetchImpl, headerUrl, PLAYLIST_REVALIDATE_SECONDS),
+    playlistId
+  );
+
+  if (!header) {
+    throw new YouTubeError('Playlist not found.', 'not_found');
+  }
+
+  const rawItems: PlaylistItem[] = [];
+  let nextPageToken: string | null = null;
+  let pageCount = 0;
+
+  do {
+    const itemsUrl = new URL(`${apiBaseUrl}/playlistItems`);
+    itemsUrl.searchParams.set('part', 'snippet,contentDetails');
+    itemsUrl.searchParams.set('playlistId', playlistId);
+    itemsUrl.searchParams.set('maxResults', String(PLAYLIST_PAGE_SIZE));
+    itemsUrl.searchParams.set('key', apiKey);
+
+    if (nextPageToken) {
+      itemsUrl.searchParams.set('pageToken', nextPageToken);
+    }
+
+    const page = parseApiPlaylistItems(
+      await fetchJson(fetchImpl, itemsUrl, PLAYLIST_REVALIDATE_SECONDS)
+    );
+    rawItems.push(...page.items);
+    nextPageToken = page.nextPageToken;
+    pageCount += 1;
+  } while (nextPageToken && rawItems.length < MAX_PLAYLIST_ITEMS && pageCount < 10);
+
+  const numberedItems = rawItems
+    .slice(0, MAX_PLAYLIST_ITEMS)
+    .map((item, index) => ({ ...item, position: index + 1 }));
+  const items = await addPlaylistItemDurations(fetchImpl, apiBaseUrl, apiKey, numberedItems);
+
+  return {
+    ...header,
+    videoCount: header.videoCount ?? items.length,
+    items,
+  };
+}
+
+async function getPlaylistWithScrape(
+  fetchImpl: typeof fetch,
+  webOrigin: string,
+  playlistId: string
+): Promise<PlaylistDetails> {
+  const url = new URL(`${webOrigin}/playlist`);
+  url.searchParams.set('list', playlistId);
+
+  const html = await fetchHtml(fetchImpl, url);
+
+  if (extractInitialData(html) === null) {
+    throw new YouTubeError('Playlist details could not be parsed.', 'unavailable');
+  }
+
+  const playlist = parsePlaylistPage(html, playlistId);
+
+  if (!playlist) {
+    throw new YouTubeError('Playlist not found.', 'not_found');
+  }
+
+  return playlist;
+}
+
 export function createYouTubeService(options: YouTubeServiceOptions = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const apiKey = options.apiKey?.trim() || undefined;
@@ -222,7 +411,28 @@ export function createYouTubeService(options: YouTubeServiceOptions = {}) {
       }
     }
 
-    return searchWithScrape(fetchImpl, webOrigin, query);
+    return (await searchCatalogWithScrape(fetchImpl, webOrigin, query)).videos;
+  }
+
+  async function searchCatalog(rawQuery: string): Promise<SearchCatalog> {
+    const query = normalizeSearchQuery(rawQuery);
+
+    if (!query) {
+      throw new YouTubeError(
+        'Search query must be between 1 and 100 characters.',
+        'invalid_input'
+      );
+    }
+
+    if (apiKey) {
+      try {
+        return await searchCatalogWithApi(fetchImpl, apiBaseUrl, apiKey, query);
+      } catch {
+        // Fall through to the public search page when the API is unavailable.
+      }
+    }
+
+    return searchCatalogWithScrape(fetchImpl, webOrigin, query);
   }
 
   async function getVideo(videoId: string): Promise<VideoDetails> {
@@ -257,5 +467,24 @@ export function createYouTubeService(options: YouTubeServiceOptions = {}) {
     return getVideoWithOEmbed(fetchImpl, webOrigin, videoId);
   }
 
-  return { searchVideos, getVideo };
+  async function getPlaylist(playlistId: string): Promise<PlaylistDetails> {
+    if (!isYouTubePlaylistId(playlistId)) {
+      throw new YouTubeError('Invalid playlist ID.', 'invalid_input');
+    }
+
+    if (apiKey) {
+      try {
+        return await getPlaylistWithApi(fetchImpl, apiBaseUrl, apiKey, playlistId);
+      } catch (error) {
+        if (error instanceof YouTubeError && error.code === 'not_found') {
+          throw error;
+        }
+        // Fall through to the public playlist page when the API is unavailable.
+      }
+    }
+
+    return getPlaylistWithScrape(fetchImpl, webOrigin, playlistId);
+  }
+
+  return { searchVideos, searchCatalog, getVideo, getPlaylist };
 }

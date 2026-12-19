@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   formatDuration,
   formatViewCount,
+  isYouTubePlaylistId,
   isYouTubeVideoId,
   normalizeSearchQuery,
   parseClockDuration,
   parseDurationSeconds,
+  parseYouTubeInput,
 } from './input';
 
 describe('isYouTubeVideoId', () => {
@@ -18,6 +20,57 @@ describe('isYouTubeVideoId', () => {
     expect(isYouTubeVideoId('short')).toBe(false);
     expect(isYouTubeVideoId('dQw4w9WgXcQ!')).toBe(false);
     expect(isYouTubeVideoId(null)).toBe(false);
+  });
+});
+
+describe('isYouTubePlaylistId', () => {
+  it('accepts playlist IDs but not the favorites sentinel', () => {
+    expect(isYouTubePlaylistId('PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-')).toBe(true);
+    expect(isYouTubePlaylistId('PLtest0000000001')).toBe(true);
+    expect(isYouTubePlaylistId('favorites')).toBe(false);
+    expect(isYouTubePlaylistId('bad id')).toBe(false);
+  });
+});
+
+describe('parseYouTubeInput', () => {
+  it('extracts playlist URLs', () => {
+    expect(parseYouTubeInput('https://www.youtube.com/playlist?list=PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-')).toEqual({
+      kind: 'playlist',
+      playlistId: 'PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-',
+    });
+    expect(parseYouTubeInput('https://music.youtube.com/playlist?list=PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-')).toEqual({
+      kind: 'playlist',
+      playlistId: 'PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-',
+    });
+  });
+
+  it('extracts watch and short links with optional playlist context', () => {
+    expect(
+      parseYouTubeInput(
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-'
+      )
+    ).toEqual({
+      kind: 'video',
+      videoId: 'dQw4w9WgXcQ',
+      playlistId: 'PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-',
+    });
+    expect(
+      parseYouTubeInput('https://youtu.be/dQw4w9WgXcQ?list=PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-')
+    ).toEqual({
+      kind: 'video',
+      videoId: 'dQw4w9WgXcQ',
+      playlistId: 'PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-',
+    });
+    expect(parseYouTubeInput('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toEqual({
+      kind: 'video',
+      videoId: 'dQw4w9WgXcQ',
+    });
+  });
+
+  it('ignores ordinary queries and non-YouTube URLs', () => {
+    expect(parseYouTubeInput('lofi beats')).toBeNull();
+    expect(parseYouTubeInput('https://example.com/playlist?list=PLKpZ8AKgO7rYsTgLT5iId9bA0-SX6cMb-')).toBeNull();
+    expect(parseYouTubeInput('https://www.youtube.com/playlist')).toBeNull();
   });
 });
 

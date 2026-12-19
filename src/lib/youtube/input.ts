@@ -1,10 +1,75 @@
 export const MAX_SEARCH_QUERY_LENGTH = 100;
 
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_PLAYLIST_ID_PATTERN = /^[A-Za-z0-9_-]{10,64}$/;
 const ISO_DURATION_PATTERN = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/;
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtu.be',
+  'youtube-nocookie.com',
+]);
+
+export type ParsedYouTubeInput =
+  | { kind: 'video'; videoId: string; playlistId?: string }
+  | { kind: 'playlist'; playlistId: string };
 
 export function isYouTubeVideoId(value: unknown): value is string {
   return typeof value === 'string' && YOUTUBE_VIDEO_ID_PATTERN.test(value);
+}
+
+export function isYouTubePlaylistId(value: unknown): value is string {
+  return typeof value === 'string' && YOUTUBE_PLAYLIST_ID_PATTERN.test(value);
+}
+
+export function parseYouTubeInput(value: string | null | undefined): ParsedYouTubeInput | null {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim())) {
+    return null;
+  }
+
+  let url: URL;
+
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+
+  if (!YOUTUBE_HOSTS.has(host)) {
+    return null;
+  }
+
+  const listParam = url.searchParams.get('list');
+  const playlistId = isYouTubePlaylistId(listParam) ? listParam : undefined;
+
+  if (host === 'youtu.be') {
+    const videoId = url.pathname.split('/').filter(Boolean)[0];
+
+    if (isYouTubeVideoId(videoId)) {
+      return { kind: 'video', videoId, ...(playlistId ? { playlistId } : {}) };
+    }
+
+    return null;
+  }
+
+  if (url.pathname === '/watch' || url.pathname.startsWith('/watch/')) {
+    const videoId = url.searchParams.get('v');
+
+    if (isYouTubeVideoId(videoId)) {
+      return { kind: 'video', videoId, ...(playlistId ? { playlistId } : {}) };
+    }
+
+    return playlistId ? { kind: 'playlist', playlistId } : null;
+  }
+
+  if (url.pathname === '/playlist' || url.pathname.startsWith('/playlist/')) {
+    return playlistId ? { kind: 'playlist', playlistId } : null;
+  }
+
+  return null;
 }
 
 export function normalizeSearchQuery(value: string | null | undefined): string | null {

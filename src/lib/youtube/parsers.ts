@@ -1,10 +1,15 @@
 import {
+  isYouTubePlaylistId,
   isYouTubeVideoId,
   parseClockDuration,
   parseDurationSeconds,
 } from './input';
 import {
   youtubeThumbnailUrl,
+  type PlaylistDetails,
+  type PlaylistItem,
+  type PlaylistSummary,
+  type SearchCatalog,
   type SearchVideo,
   type VideoDetails,
 } from './types';
@@ -12,6 +17,8 @@ import {
 type UnknownRecord = Record<string, unknown>;
 
 const MAX_SEARCH_RESULTS = 20;
+const MAX_SEARCH_PLAYLISTS = 8;
+const MAX_PLAYLIST_ITEMS = 200;
 const INITIAL_DATA_MARKERS = ['var ytInitialData = ', 'ytInitialData = ', '"ytInitialData":'];
 
 function isRecord(value: unknown): value is UnknownRecord {
@@ -24,6 +31,10 @@ function nonEmptyString(value: unknown): string | null {
 
 function recordField(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
+}
+
+function firstRecord(values: unknown[]): UnknownRecord | null {
+  return values.find(isRecord) ?? null;
 }
 
 function textFromRuns(value: unknown): string {
@@ -42,6 +53,18 @@ function textFromRuns(value: unknown): string {
   }
 
   return '';
+}
+
+function parseCountText(value: string): number | null {
+  const match = /(\d[\d.,]*)/.exec(value);
+
+  if (!match) {
+    return null;
+  }
+
+  const count = Number(match[1]?.replace(/[.,]/g, ''));
+
+  return Number.isFinite(count) && count >= 0 ? Math.trunc(count) : null;
 }
 
 function findJsonObjectAt(text: string, start: number): string | null {
@@ -155,52 +178,303 @@ function bestThumbnailUrl(value: unknown): string | null {
   return null;
 }
 
-export function parseSearchPage(html: string): SearchVideo[] {
-  const data = extractInitialData(html);
+function legacyPlaylistThumbnailUrl(renderer: UnknownRecord): string | null {
+  const thumbnails = renderer.thumbnails;
 
-  if (!data) {
+  if (!Array.isArray(thumbnails)) {
+    return null;
+  }
+
+  for (let index = thumbnails.length - 1; index >= 0; index -= 1) {
+    const entry = thumbnails[index];
+
+    if (!isRecord(entry)) {
+      continue;
+    }
+
+    const nested = bestThumbnailUrl(entry.thumbnails);
+    if (nested) {
+      return nested;
+    }
+
+    const url = nonEmptyString(entry.url);
+    if (url && isYouTubeThumbnailUrl(url)) {
+      return url;
+    }
+  }
+
+  return null;
+}
+
+function lockupMetadataParts(candidate: UnknownRecord): string[] {
+  const metadata = recordField(
+    recordField(recordField(candidate, 'metadata'), 'lockupMetadataViewModel'),
+    'metadata'
+  );
+  const rows = recordField(
+    recordField(metadata, 'contentMetadataViewModel'),
+    'metadataRows'
+  );
+
+  if (!Array.isArray(rows)) {
     return [];
   }
 
-  const seen = new Set<string>();
-  const results: SearchVideo[] = [];
+  const parts: string[] = [];
 
-  for (const candidate of collectByKey(data, 'videoRenderer')) {
-    if (!isRecord(candidate) || !isYouTubeVideoId(candidate.videoId)) {
+  for (const row of rows) {
+    const metadataParts = recordField(row, 'metadataParts');
+
+    if (!Array.isArray(metadataParts)) {
       continue;
     }
 
-    const id = candidate.videoId;
-    const title = nonEmptyString(textFromRuns(candidate.title));
-    const channelTitle =
-      nonEmptyString(textFromRuns(candidate.ownerText)) ??
-      nonEmptyString(textFromRuns(candidate.longBylineText)) ??
-      'YouTube';
+    for (const part of metadataParts) {
+      const text = nonEmptyString(recordField(recordField(part, 'text'), 'content'));
 
-    if (!title || seen.has(id)) {
-      continue;
+      if (text) {
+        parts.push(text);
+      }
     }
+  }
 
-    seen.add(id);
-    results.push({
-      id,
-      title,
-      channelTitle,
-      thumbnailUrl:
-        bestThumbnailUrl(recordField(candidate.thumbnail, 'thumbnails')) ??
-        youtubeThumbnailUrl(id),
-      durationSeconds: parseClockDuration(textFromRuns(candidate.lengthText)),
-    });
+  return parts;
+}
 
-    if (results.length === MAX_SEARCH_RESULTS) {
+function lockupThumbnailUrl(candidate: UnknownRecord, playlist: boolean): string | null {
+  const contentImage = recordField(candidate, 'contentImage');
+
+  if (playlist) {
+    const collection = recordField(contentImage, 'collectionThumbnailViewModel');
+    const primary = recordField(collection, 'primaryThumbnail');
+
+    const fromCollection = bestThumbnailUrl(
+      recordField(recordField(recordField(primary, 'thumbnailViewModel'), 'image'), 'sources')
+    );
+
+    if (fromCollection) {
+      return fromCollection;
+    }
+  }
+
+  return bestThumbnailUrl(
+    recordField(recordField(recordField(contentImage, 'thumbnailViewModel'), 'image'), 'sources')
+  );
+}
+
+function parseLockupPlaylist(candidate: UnknownRecord): PlaylistSummary | null {
+  if (!isYouTubePlaylistId(candidate.contentId)) {
+    return null;
+  }
+
+  if (
+    typeof candidate.contentType !== 'string' ||
+    !candidate.contentType.includes('PLAYLIST')
+  ) {
+    return null;
+  }
+
+  const metadata = recordField(
+    recordField(candidate, 'metadata'),
+    'lockupMetadataViewModel'
+  );
+  const title = nonEmptyString(recordField(recordField(metadata, 'title'), 'content'));
+  const parts = lockupMetadataParts(candidate);
+  const countText = parts.find((part) => /^\d[\d.,]*\s+videos?$/i.test(part));
+
+  if (!title) {
+    return null;
+  }
+
+  return {
+    id: candidate.contentId,
+    title,
+    channelTitle: parts[0] ?? 'YouTube',
+    thumbnailUrl: lockupThumbnailUrl(candidate, true),
+    videoCount: countText ? parseCountText(countText) : null,
+  };
+}
+
+function parseLockupVideo(candidate: UnknownRecord): SearchVideo | null {
+  if (!isYouTubeVideoId(candidate.contentId) || candidate.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') {
+    return null;
+  }
+
+  const metadata = recordField(
+    recordField(candidate, 'metadata'),
+    'lockupMetadataViewModel'
+  );
+  const title = nonEmptyString(recordField(recordField(metadata, 'title'), 'content'));
+
+  if (!title) {
+    return null;
+  }
+
+  let durationSeconds: number | null = null;
+  const thumbnailViewModel = recordField(
+    recordField(candidate, 'contentImage'),
+    'thumbnailViewModel'
+  );
+
+  for (const badge of collectByKey(thumbnailViewModel, 'thumbnailBadgeViewModel')) {
+    const candidateDuration = parseClockDuration(
+      nonEmptyString(recordField(badge, 'text')) ?? undefined
+    );
+
+    if (candidateDuration != null) {
+      durationSeconds = candidateDuration;
       break;
     }
   }
 
-  return results;
+  return {
+    id: candidate.contentId,
+    title,
+    channelTitle: lockupMetadataParts(candidate)[0] ?? 'YouTube',
+    thumbnailUrl:
+      lockupThumbnailUrl(candidate, false) ?? youtubeThumbnailUrl(candidate.contentId),
+    durationSeconds,
+  };
 }
 
-function thumbnailFromSnippet(snippet: unknown, videoId: string) {
+function parseLegacyPlaylist(candidate: unknown): PlaylistSummary | null {
+  if (!isRecord(candidate) || !isYouTubePlaylistId(candidate.playlistId)) {
+    return null;
+  }
+
+  const title = nonEmptyString(textFromRuns(candidate.title));
+
+  if (!title) {
+    return null;
+  }
+
+  const countText = textFromRuns(candidate.videoCountText);
+
+  return {
+    id: candidate.playlistId,
+    title,
+    channelTitle:
+      nonEmptyString(textFromRuns(candidate.shortBylineText)) ??
+      nonEmptyString(textFromRuns(candidate.longBylineText)) ??
+      'YouTube',
+    thumbnailUrl: legacyPlaylistThumbnailUrl(candidate),
+    videoCount: countText ? parseCountText(countText) : null,
+  };
+}
+
+function parseVideoRenderer(candidate: unknown): SearchVideo | null {
+  if (!isRecord(candidate) || !isYouTubeVideoId(candidate.videoId)) {
+    return null;
+  }
+
+  const id = candidate.videoId;
+  const title = nonEmptyString(textFromRuns(candidate.title));
+
+  if (!title) {
+    return null;
+  }
+
+  return {
+    id,
+    title,
+    channelTitle:
+      nonEmptyString(textFromRuns(candidate.ownerText)) ??
+      nonEmptyString(textFromRuns(candidate.longBylineText)) ??
+      'YouTube',
+    thumbnailUrl:
+      bestThumbnailUrl(recordField(candidate.thumbnail, 'thumbnails')) ??
+      youtubeThumbnailUrl(id),
+    durationSeconds: parseClockDuration(textFromRuns(candidate.lengthText)),
+  };
+}
+
+export function parseSearchCatalog(html: string): SearchCatalog {
+  const data = extractInitialData(html);
+
+  if (!data) {
+    return { videos: [], playlists: [] };
+  }
+
+  const seenVideos = new Set<string>();
+  const videos: SearchVideo[] = [];
+
+  for (const candidate of collectByKey(data, 'videoRenderer')) {
+    const video = parseVideoRenderer(candidate);
+
+    if (!video || seenVideos.has(video.id)) {
+      continue;
+    }
+
+    seenVideos.add(video.id);
+    videos.push(video);
+
+    if (videos.length === MAX_SEARCH_RESULTS) {
+      break;
+    }
+  }
+
+  const lockups = collectByKey(data, 'lockupViewModel').filter(isRecord);
+
+  if (videos.length < MAX_SEARCH_RESULTS) {
+    for (const candidate of lockups) {
+      const video = parseLockupVideo(candidate);
+
+      if (!video || seenVideos.has(video.id)) {
+        continue;
+      }
+
+      seenVideos.add(video.id);
+      videos.push(video);
+
+      if (videos.length === MAX_SEARCH_RESULTS) {
+        break;
+      }
+    }
+  }
+
+  const seenPlaylists = new Set<string>();
+  const playlists: PlaylistSummary[] = [];
+
+  for (const candidate of lockups) {
+    const playlist = parseLockupPlaylist(candidate);
+
+    if (!playlist || seenPlaylists.has(playlist.id)) {
+      continue;
+    }
+
+    seenPlaylists.add(playlist.id);
+    playlists.push(playlist);
+
+    if (playlists.length === MAX_SEARCH_PLAYLISTS) {
+      break;
+    }
+  }
+
+  if (playlists.length < MAX_SEARCH_PLAYLISTS) {
+    for (const candidate of collectByKey(data, 'playlistRenderer')) {
+      const playlist = parseLegacyPlaylist(candidate);
+
+      if (!playlist || seenPlaylists.has(playlist.id)) {
+        continue;
+      }
+
+      seenPlaylists.add(playlist.id);
+      playlists.push(playlist);
+
+      if (playlists.length === MAX_SEARCH_PLAYLISTS) {
+        break;
+      }
+    }
+  }
+
+  return { videos, playlists };
+}
+
+export function parseSearchPage(html: string): SearchVideo[] {
+  return parseSearchCatalog(html).videos;
+}
+
+function findSnippetThumbnail(snippet: unknown): string | null {
   const thumbnails = recordField(snippet, 'thumbnails');
 
   for (const size of ['maxres', 'standard', 'high', 'medium', 'default']) {
@@ -211,44 +485,281 @@ function thumbnailFromSnippet(snippet: unknown, videoId: string) {
     }
   }
 
-  return youtubeThumbnailUrl(videoId);
+  return null;
 }
 
-export function parseApiSearchResponse(payload: unknown): SearchVideo[] {
+function thumbnailFromSnippet(snippet: unknown, videoId: string) {
+  return findSnippetThumbnail(snippet) ?? youtubeThumbnailUrl(videoId);
+}
+
+function parseApiSearchVideoItem(item: unknown): SearchVideo | null {
+  const id = recordField(item, 'id');
+  const videoId = recordField(id, 'videoId');
+
+  if (!isYouTubeVideoId(videoId)) {
+    return null;
+  }
+
+  const snippet = recordField(item, 'snippet');
+  const title = nonEmptyString(recordField(snippet, 'title'));
+  const channelTitle = nonEmptyString(recordField(snippet, 'channelTitle'));
+
+  if (!title || !channelTitle) {
+    return null;
+  }
+
+  return {
+    id: videoId,
+    title,
+    channelTitle,
+    thumbnailUrl: thumbnailFromSnippet(snippet, videoId),
+    durationSeconds: null,
+  };
+}
+
+function parseApiSearchPlaylistItem(item: unknown): PlaylistSummary | null {
+  const id = recordField(item, 'id');
+  const playlistId = recordField(id, 'playlistId');
+
+  if (!isYouTubePlaylistId(playlistId)) {
+    return null;
+  }
+
+  const snippet = recordField(item, 'snippet');
+  const title = nonEmptyString(recordField(snippet, 'title'));
+  const channelTitle = nonEmptyString(recordField(snippet, 'channelTitle'));
+
+  if (!title || !channelTitle) {
+    return null;
+  }
+
+  return {
+    id: playlistId,
+    title,
+    channelTitle,
+    thumbnailUrl: findSnippetThumbnail(snippet),
+    videoCount: null,
+  };
+}
+
+export function parseApiSearchCatalog(payload: unknown): SearchCatalog {
   const items = recordField(payload, 'items');
 
   if (!Array.isArray(items)) {
-    return [];
+    return { videos: [], playlists: [] };
   }
 
-  const results: SearchVideo[] = [];
+  const videos: SearchVideo[] = [];
+  const playlists: PlaylistSummary[] = [];
+  const seenVideos = new Set<string>();
+  const seenPlaylists = new Set<string>();
 
   for (const item of items) {
-    const id = recordField(item, 'id');
-    const videoId = recordField(id, 'videoId');
+    const video = parseApiSearchVideoItem(item);
 
-    if (!isYouTubeVideoId(videoId)) {
+    if (video && !seenVideos.has(video.id) && videos.length < MAX_SEARCH_RESULTS) {
+      seenVideos.add(video.id);
+      videos.push(video);
       continue;
     }
 
-    const snippet = recordField(item, 'snippet');
-    const title = nonEmptyString(recordField(snippet, 'title'));
-    const channelTitle = nonEmptyString(recordField(snippet, 'channelTitle'));
+    const playlist = parseApiSearchPlaylistItem(item);
 
-    if (!title || !channelTitle) {
-      continue;
+    if (playlist && !seenPlaylists.has(playlist.id) && playlists.length < MAX_SEARCH_PLAYLISTS) {
+      seenPlaylists.add(playlist.id);
+      playlists.push(playlist);
     }
-
-    results.push({
-      id: videoId,
-      title,
-      channelTitle,
-      thumbnailUrl: thumbnailFromSnippet(snippet, videoId),
-      durationSeconds: null,
-    });
   }
 
-  return results.slice(0, MAX_SEARCH_RESULTS);
+  return { videos, playlists };
+}
+
+export function parseApiSearchResponse(payload: unknown): SearchVideo[] {
+  return parseApiSearchCatalog(payload).videos;
+}
+
+export function parseApiPlaylistCounts(payload: unknown): Map<string, number> {
+  const counts = new Map<string, number>();
+  const items = recordField(payload, 'items');
+
+  if (!Array.isArray(items)) {
+    return counts;
+  }
+
+  for (const item of items) {
+    const id = nonEmptyString(recordField(item, 'id'));
+    const rawCount = recordField(recordField(item, 'contentDetails'), 'itemCount');
+    const count = typeof rawCount === 'string' ? Number(rawCount) : rawCount;
+
+    if (id && typeof count === 'number' && Number.isFinite(count) && count >= 0) {
+      counts.set(id, Math.trunc(count));
+    }
+  }
+
+  return counts;
+}
+
+export function parseApiPlaylistHeader(
+  payload: unknown,
+  playlistId: string
+): PlaylistSummary | null {
+  const items = recordField(payload, 'items');
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return null;
+  }
+
+  const item = items[0];
+  const id = isYouTubePlaylistId(recordField(item, 'id'))
+    ? (recordField(item, 'id') as string)
+    : playlistId;
+  const snippet = recordField(item, 'snippet');
+  const title = nonEmptyString(recordField(snippet, 'title'));
+  const channelTitle = nonEmptyString(recordField(snippet, 'channelTitle'));
+
+  if (!title || !channelTitle || !isYouTubePlaylistId(id)) {
+    return null;
+  }
+
+  const rawCount = recordField(recordField(item, 'contentDetails'), 'itemCount');
+  const count = typeof rawCount === 'string' ? Number(rawCount) : rawCount;
+
+  return {
+    id,
+    title,
+    channelTitle,
+    thumbnailUrl: findSnippetThumbnail(snippet),
+    videoCount:
+      typeof count === 'number' && Number.isFinite(count) && count >= 0
+        ? Math.trunc(count)
+        : null,
+  };
+}
+
+export function parseApiPlaylistItems(payload: unknown): {
+  items: PlaylistItem[];
+  nextPageToken: string | null;
+} {
+  const rawItems = recordField(payload, 'items');
+  const items: PlaylistItem[] = [];
+
+  if (Array.isArray(rawItems)) {
+    for (const rawItem of rawItems) {
+      const videoId = recordField(recordField(rawItem, 'contentDetails'), 'videoId');
+      const snippet = recordField(rawItem, 'snippet');
+      const title = nonEmptyString(recordField(snippet, 'title'));
+
+      if (
+        !isYouTubeVideoId(videoId) ||
+        !title ||
+        /^(private|deleted) video$/i.test(title)
+      ) {
+        continue;
+      }
+
+      items.push({
+        videoId,
+        title,
+        channelTitle:
+          nonEmptyString(recordField(snippet, 'videoOwnerChannelTitle')) ??
+          nonEmptyString(recordField(snippet, 'channelTitle')) ??
+          'YouTube',
+        thumbnailUrl: thumbnailFromSnippet(snippet, videoId),
+        durationSeconds: null,
+        position: items.length + 1,
+      });
+    }
+  }
+
+  return {
+    items,
+    nextPageToken: nonEmptyString(recordField(payload, 'nextPageToken')),
+  };
+}
+
+export function parsePlaylistPage(html: string, playlistId: string): PlaylistDetails | null {
+  const data = extractInitialData(html);
+
+  if (!isRecord(data)) {
+    return null;
+  }
+
+  const metadataRenderer = firstRecord(collectByKey(data, 'playlistMetadataRenderer'));
+  const primary = firstRecord(collectByKey(data, 'playlistSidebarPrimaryInfoRenderer'));
+  const secondary = firstRecord(collectByKey(data, 'playlistSidebarSecondaryInfoRenderer'));
+  const owner = recordField(recordField(secondary, 'videoOwner'), 'videoOwnerRenderer');
+
+  const title =
+    nonEmptyString(recordField(metadataRenderer, 'title')) ??
+    nonEmptyString(textFromRuns(recordField(primary, 'title')));
+  const channelTitle = nonEmptyString(textFromRuns(recordField(owner, 'title'))) ?? 'YouTube';
+  const thumbnailRenderer = recordField(
+    recordField(primary, 'thumbnailRenderer'),
+    'playlistVideoThumbnailRenderer'
+  );
+  const thumbnailUrl = bestThumbnailUrl(
+    recordField(recordField(thumbnailRenderer, 'thumbnail'), 'thumbnails')
+  );
+
+  if (!title) {
+    return null;
+  }
+
+  const seen = new Set<string>();
+  const items: PlaylistItem[] = [];
+
+  for (const candidate of collectByKey(data, 'playlistVideoRenderer')) {
+    if (!isRecord(candidate) || !isYouTubeVideoId(candidate.videoId)) {
+      continue;
+    }
+
+    const videoId = candidate.videoId;
+    const itemTitle = nonEmptyString(textFromRuns(candidate.title));
+
+    if (!itemTitle || seen.has(videoId)) {
+      continue;
+    }
+
+    seen.add(videoId);
+
+    const lengthSecondsText = nonEmptyString(candidate.lengthSeconds);
+    const lengthSeconds = lengthSecondsText ? Number(lengthSecondsText) : Number.NaN;
+    const durationSeconds =
+      Number.isFinite(lengthSeconds) && lengthSeconds >= 0
+        ? Math.trunc(lengthSeconds)
+        : parseClockDuration(textFromRuns(candidate.lengthText));
+
+    items.push({
+      videoId,
+      title: itemTitle,
+      channelTitle:
+        nonEmptyString(textFromRuns(candidate.shortBylineText)) ??
+        nonEmptyString(textFromRuns(candidate.longBylineText)) ??
+        'YouTube',
+      thumbnailUrl:
+        bestThumbnailUrl(recordField(candidate.thumbnail, 'thumbnails')) ??
+        youtubeThumbnailUrl(videoId),
+      durationSeconds,
+      position: items.length + 1,
+    });
+
+    if (items.length === MAX_PLAYLIST_ITEMS) {
+      break;
+    }
+  }
+
+  const stats = recordField(primary, 'stats');
+  const firstStat = Array.isArray(stats) ? stats[0] : undefined;
+  const countFromStats = parseCountText(textFromRuns(firstStat));
+
+  return {
+    id: playlistId,
+    title,
+    channelTitle,
+    thumbnailUrl: thumbnailUrl ?? items[0]?.thumbnailUrl ?? null,
+    videoCount: countFromStats ?? items.length,
+    items,
+  };
 }
 
 export function parseApiVideoResponse(payload: unknown): VideoDetails | null {
@@ -284,9 +795,10 @@ export function parseApiVideoResponse(payload: unknown): VideoDetails | null {
     title,
     channelTitle,
     thumbnailUrl: thumbnailFromSnippet(snippet, id),
-    description: typeof recordField(snippet, 'description') === 'string'
-      ? (recordField(snippet, 'description') as string)
-      : '',
+    description:
+      typeof recordField(snippet, 'description') === 'string'
+        ? (recordField(snippet, 'description') as string)
+        : '',
     durationSeconds: parseDurationSeconds(
       nonEmptyString(recordField(recordField(item, 'contentDetails'), 'duration')) ?? undefined
     ),
