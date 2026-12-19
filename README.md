@@ -2,7 +2,8 @@
 
 LiteTube is a focused YouTube client for music mixes, live sessions, and study playlists. It keeps search, playback, and favorites in a compact interface with local state and no account.
 
-Live app: [ltube.vercel.app](https://ltube.vercel.app)
+Live app: [ltube.vercel.app](https://ltube.vercel.app)  
+Source code: [github.com/algisbernatovics/lite-tube-nextjs](https://github.com/algisbernatovics/lite-tube-nextjs)
 
 | Dark | Light |
 | --- | --- |

@@ -200,13 +200,17 @@ test('plays favorites as a playlist and changes its playback mode', async ({ pag
   await expect(bar.getByRole('button', { name: 'Shuffle' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('shows the founder story on the about page', async ({ page }) => {
+test('shows the founder story and project details on the about page', async ({ page }) => {
   await page.goto('/about');
 
   await expect(
     page.getByRole('heading', { level: 2, name: 'Built by Aļģis Bernatovičs' })
   ).toBeVisible();
-  await expect(page.getByText(/too many ads and too much clutter/)).toBeVisible();
+  await expect(page.getByText(/I use YouTube mostly for music/)).toBeVisible();
+  await expect(page.getByText(/PHP\/Laravel, Go, and Next\.js/)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Playback' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'YouTube data' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Favorites and theme' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute(
     'href',
     'https://github.com/algisbernatovics'
@@ -214,6 +218,18 @@ test('shows the founder story on the about page', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'LinkedIn', exact: true })).toHaveAttribute(
     'href',
     'https://www.linkedin.com/in/algisbernatovics'
+  );
+  await expect(page.getByRole('link', { name: 'GitHub repository' })).toHaveAttribute(
+    'href',
+    'https://github.com/algisbernatovics/lite-tube-nextjs'
+  );
+  await expect(page.getByRole('link', { name: 'algis.bernatovics@gmail.com' })).toHaveAttribute(
+    'href',
+    'mailto:algis.bernatovics@gmail.com'
+  );
+  await expect(page.getByRole('link', { name: 'source code' })).toHaveAttribute(
+    'href',
+    'https://github.com/algisbernatovics/lite-tube-nextjs'
   );
 });
 
