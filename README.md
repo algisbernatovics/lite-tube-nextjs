@@ -111,6 +111,14 @@ npm run test:e2e
 
 The browser suite covers feed search, playlist discovery and redirects, playlist playback controls, favorites as a playlist, playback mode state, the founder section, theme persistence, watch chapters and sharing, favorites persistence and legacy storage migration, and mobile navigation. GitHub Actions runs typecheck, lint, unit tests, build, and browser tests on pushes to `main` and on pull requests.
 
+## SEO and indexing
+
+`src/lib/seo.ts` builds titles, descriptions, canonical URLs, Open Graph, Twitter cards, and JSON-LD for every route. Home, About, Trending, valid playlist pages, and valid watch pages are indexable. Search result pages (`/?q=`) and Favorites are `noindex, follow`, and `/api/` is disallowed in `robots.txt`. The sitemap lists `/`, `/trending`, and `/about`. `public/og-default.png` is the default 1200×630 social preview.
+
+Structured data covers `WebSite` and `WebApplication` on the home page, `AboutPage` and `Person` on About, `CollectionPage` and `ItemList` on playlist pages, and `VideoObject` on watch pages when YouTube returns an upload date.
+
+To get the site into Google, submit `https://ltube.vercel.app/sitemap.xml` in Search Console and request indexing for the main pages. The remaining portfolio and indexing follow-ups are tracked in [TODO.md](TODO.md).
+
 ## Design
 
 The interface follows the Stitch LiteTube design system, with playlist controls, playlist cards, and the founder section designed in the Google Stitch project before implementation. Design tokens live in `src/app/globals.css`: the dark and light palettes, radius scale, type scale, and motion rules. Fonts are loaded with `next/font` (Alata, Instrument Sans, and Spline Sans Mono). Components use `lucide-react` icons instead of the Material Symbols font.
