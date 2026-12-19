@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Alata, Instrument_Sans, Spline_Sans_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics';
 import { AppShell } from '@/components/layout/AppShell';
 import { THEME_BOOTSTRAP_SCRIPT } from '@/features/theme/theme-script';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/site';
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           Skip to main content
         </a>
         <AppShell>{children}</AppShell>
+        <GoogleAnalytics />
       </body>
     </html>
   );

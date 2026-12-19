@@ -80,6 +80,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | --- | --- | --- |
 | `YOUTUBE_API_KEY` | No | Enables the YouTube Data API path for feeds and video details. |
 | `NEXT_PUBLIC_SITE_URL` | No | Absolute site URL for canonical links, Open Graph metadata, and the sitemap. Defaults to `https://ltube.vercel.app`. |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | No | Google Analytics 4 measurement ID. The analytics script loads only when this variable is set. |
 
 ## Scripts
 
@@ -112,7 +113,7 @@ The interface follows the Stitch LiteTube design system. Design tokens live in `
 
 ## Deployment
 
-Vercel serves `main` from GitHub. Set `YOUTUBE_API_KEY` and `NEXT_PUBLIC_SITE_URL` in the Vercel project if you want the API metadata path and a custom canonical URL. No other configuration is required.
+Vercel serves `main` from GitHub. Set `YOUTUBE_API_KEY` in the Vercel project for the API metadata path. `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_GA_MEASUREMENT_ID` are optional for canonical URLs and analytics. No other configuration is required.
 
 ## License
 
