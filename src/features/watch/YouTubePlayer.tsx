@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import type { ReactNode } from 'react';
 import type { YouTubeProps, YouTubePlayer } from 'react-youtube';
 
 const YouTube = dynamic(() => import('react-youtube').then((module) => module.default), {
@@ -9,8 +10,10 @@ const YouTube = dynamic(() => import('react-youtube').then((module) => module.de
 
 export interface YouTubePlayerProps {
   videoId: string;
+  title: string;
   onReady?: (player: YouTubePlayer) => void;
   onStateChange?: (state: number, player: YouTubePlayer) => void;
+  children?: ReactNode;
 }
 
 export function allowIframeAutoplay(player: YouTubePlayer) {
@@ -44,11 +47,18 @@ function createOptions(): YouTubeProps['opts'] {
   };
 }
 
-export function YouTubePlayerView({ videoId, onReady, onStateChange }: YouTubePlayerProps) {
+export function YouTubePlayerView({
+  videoId,
+  title,
+  onReady,
+  onStateChange,
+  children,
+}: YouTubePlayerProps) {
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-md border border-outline-variant bg-[#0E1015] [&>div]:h-full [&>div]:w-full [&_iframe]:h-full [&_iframe]:w-full">
       <YouTube
         videoId={videoId}
+        title={title}
         opts={createOptions()}
         className="h-full w-full"
         onReady={(event) => {
@@ -59,6 +69,7 @@ export function YouTubePlayerView({ videoId, onReady, onStateChange }: YouTubePl
           onStateChange?.(event.data, event.target);
         }}
       />
+      {children}
     </div>
   );
 }

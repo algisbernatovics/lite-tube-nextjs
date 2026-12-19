@@ -1,40 +1,211 @@
 'use client';
 
-import { ArrowLeft, Share2 } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import type { YouTubePlayer } from 'react-youtube';
 import { buttonStyles } from '@/components/ui/button';
+import { formatDuration, formatViewCount } from '@/lib/youtube/input';
 import type { VideoDetails } from '@/lib/youtube/types';
-import { formatViewCount } from '@/lib/youtube/input';
+import { buildWatchHref, type WatchPlaylist } from '@/lib/watch-url';
+import { parseChapters, type Chapter } from './chapters';
+import { getNextVideoId } from './queue';
 import { shareOrCopy } from './share';
-import { YouTubePlayerView } from './YouTubePlayer';
+import { allowIframeAutoplay, YouTubePlayerView } from './YouTubePlayer';
 
 type ShareStatus = 'idle' | 'copied' | 'shared' | 'failed';
+type MetadataStatus = 'ready' | 'loading' | 'error';
 
-export function WatchClient({ video }: { video: VideoDetails }) {
+const YOUTUBE_STATE_ENDED = 0;
+
+function ChaptersPanel({
+  chapters,
+  onSeek,
+}: {
+  chapters: Chapter[];
+  onSeek: (seconds: number) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (chapters.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-outline-variant pt-2">
+      <div>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="chapter-list"
+          onClick={() => setExpanded((value) => !value)}
+          className="rounded-sm font-label text-label-md text-primary hover:underline"
+        >
+          {expanded ? 'Hide chapters' : 'Show chapters'}
+        </button>
+      </div>
+
+      {expanded ? (
+        <div id="chapter-list" className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+          {chapters.map((chapter, index) => (
+            <button
+              key={`${chapter.seconds}-${index}`}
+              type="button"
+              onClick={() => onSeek(chapter.seconds)}
+              className="flex min-w-0 items-baseline gap-2 rounded-sm px-1 py-0.5 text-left font-mono text-mono-sm text-on-surface-variant tabular-nums transition-colors duration-[120ms] ease-out hover:bg-surface-container hover:text-on-surface"
+            >
+              <span className="shrink-0">{formatDuration(chapter.seconds)}</span>
+              <span className="truncate font-body">{chapter.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function WatchClient({
+  initialVideo,
+  query,
+  playlist,
+  queueIds,
+}: {
+  initialVideo: VideoDetails;
+  query?: string;
+  playlist?: WatchPlaylist;
+  queueIds: string[];
+}) {
+  const [video, setVideo] = useState<VideoDetails | null>(initialVideo);
+  const [currentVideoId, setCurrentVideoId] = useState(initialVideo.id);
+  const [ended, setEnded] = useState(false);
+  const [metadataStatus, setMetadataStatus] = useState<MetadataStatus>('ready');
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
-  const resetTimer = useRef<number | null>(null);
+  const playerRef = useRef<YouTubePlayer | null>(null);
+  const shareTimerRef = useRef<number | null>(null);
+  const metadataRequestRef = useRef(0);
 
   useEffect(() => {
     return () => {
-      if (resetTimer.current != null) {
-        window.clearTimeout(resetTimer.current);
+      if (shareTimerRef.current != null) {
+        window.clearTimeout(shareTimerRef.current);
       }
     };
   }, []);
 
-  const views = formatViewCount(video.viewCount);
+  const nextVideoId = getNextVideoId(currentVideoId, queueIds);
+  const chapters = video ? parseChapters(video.description) : [];
+  const views = formatViewCount(video?.viewCount);
+  const backHref = playlist ? '/favorites' : query ? `/?q=${encodeURIComponent(query)}` : '/';
+
+  function loadNextVideo(targetVideoId: string, player: YouTubePlayer) {
+    setEnded(false);
+    setShareStatus('idle');
+    setCurrentVideoId(targetVideoId);
+    setVideo(null);
+    setMetadataStatus('loading');
+
+    allowIframeAutoplay(player);
+
+    try {
+      Promise.resolve(player.loadVideoById(targetVideoId)).catch(() => {
+        // The title can still be opened through the next queue item if playback fails.
+      });
+    } catch {
+      // Keep the watch page usable even if the player rejects the command.
+    }
+
+    window.history.replaceState(
+      null,
+      '',
+      buildWatchHref({ videoId: targetVideoId, query, playlist })
+    );
+
+    const requestId = metadataRequestRef.current + 1;
+    metadataRequestRef.current = requestId;
+
+    fetch(`/api/videos/${encodeURIComponent(targetVideoId)}`)
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Video metadata request failed with ${response.status}`);
+        }
+
+        return (await response.json()) as VideoDetails;
+      })
+      .then((nextVideo) => {
+        if (metadataRequestRef.current !== requestId) {
+          return;
+        }
+
+        setVideo(nextVideo);
+        setMetadataStatus('ready');
+      })
+      .catch(() => {
+        if (metadataRequestRef.current !== requestId) {
+          return;
+        }
+
+        setMetadataStatus('error');
+      });
+  }
+
+  function handleStateChange(state: number, player: YouTubePlayer) {
+    if (state !== YOUTUBE_STATE_ENDED) {
+      return;
+    }
+
+    if (nextVideoId) {
+      loadNextVideo(nextVideoId, player);
+      return;
+    }
+
+    setEnded(true);
+  }
+
+  function handleReplay() {
+    setEnded(false);
+    const player = playerRef.current;
+
+    if (!player) {
+      return;
+    }
+
+    try {
+      player.seekTo(0, true);
+      Promise.resolve(player.playVideo()).catch(() => {
+        // The player's own controls remain available if autoplay is blocked.
+      });
+    } catch {
+      // The player's own controls remain available if replay fails.
+    }
+  }
+
+  function handleSeek(seconds: number) {
+    const player = playerRef.current;
+
+    if (!player) {
+      return;
+    }
+
+    try {
+      player.seekTo(seconds, true);
+      Promise.resolve(player.playVideo()).catch(() => {});
+    } catch {
+      // The chapter link is harmless if the player is not ready yet.
+    }
+  }
 
   async function handleShare() {
-    if (resetTimer.current != null) {
-      window.clearTimeout(resetTimer.current);
+    if (shareTimerRef.current != null) {
+      window.clearTimeout(shareTimerRef.current);
     }
 
     try {
       const outcome = await shareOrCopy({
         url: window.location.href,
-        title: video.title,
-        text: `Watch ${video.title} from ${video.channelTitle}`,
+        title: video?.title ?? 'Watch on LiteTube',
+        text: video
+          ? `Watch ${video.title} from ${video.channelTitle}`
+          : 'Watch this video on LiteTube',
       });
 
       if (outcome === 'cancelled') {
@@ -46,7 +217,7 @@ export function WatchClient({ video }: { video: VideoDetails }) {
       setShareStatus('failed');
     }
 
-    resetTimer.current = window.setTimeout(() => setShareStatus('idle'), 2000);
+    shareTimerRef.current = window.setTimeout(() => setShareStatus('idle'), 2000);
   }
 
   const shareLabel =
@@ -62,7 +233,7 @@ export function WatchClient({ video }: { video: VideoDetails }) {
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
       <div>
         <Link
-          href="/"
+          href={backHref}
           className="inline-flex items-center gap-1 rounded-full py-1 font-label text-label-md text-on-surface-variant transition-colors duration-[120ms] ease-out hover:text-on-surface"
         >
           <ArrowLeft aria-hidden="true" className="size-[18px]" />
@@ -71,45 +242,89 @@ export function WatchClient({ video }: { video: VideoDetails }) {
       </div>
 
       <section aria-label="Video player">
-        <YouTubePlayerView videoId={video.id} />
+        <YouTubePlayerView
+          videoId={initialVideo.id}
+          title={video?.title ?? 'Video player'}
+          onReady={(player) => {
+            playerRef.current = player;
+          }}
+          onStateChange={handleStateChange}
+        >
+          {ended ? (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#0E1015]/85 text-[#F3F4F6]">
+              <button
+                type="button"
+                onClick={handleReplay}
+                className="inline-flex items-center gap-2 rounded-full bg-[#FF544C] px-5 py-2.5 font-label text-label-lg text-[#1C0404] transition-transform duration-[120ms] ease-out hover:scale-105 active:scale-[0.98]"
+              >
+                <RotateCcw aria-hidden="true" className="size-[18px]" />
+                Replay
+              </button>
+            </div>
+          ) : null}
+        </YouTubePlayerView>
       </section>
 
       <section className="flex flex-col gap-4 pt-1">
-        <h1 className="font-headline text-headline-md text-on-surface text-balance">
-          {video.title}
-        </h1>
+        {video ? (
+          <>
+            <h1 className="font-headline text-headline-md text-on-surface text-balance">
+              {video.title}
+            </h1>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-outline-variant pb-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <div
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-high font-title text-title-md text-on-surface"
-            >
-              {video.channelTitle.charAt(0).toUpperCase()}
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate font-title text-title-md text-on-surface">
-                {video.channelTitle}
-              </span>
-              {views ? (
-                <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                  {views}
-                </span>
-              ) : null}
-            </div>
-          </div>
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-outline-variant pb-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <div
+                  aria-hidden="true"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-high font-title text-title-md text-on-surface"
+                >
+                  {video.channelTitle.charAt(0).toUpperCase()}
+                </div>
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate font-title text-title-md text-on-surface">
+                    {video.channelTitle}
+                  </span>
+                  {views ? (
+                    <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                      {views}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleShare}
-              className={buttonStyles({ variant: 'secondary', size: 'sm' })}
-            >
-              <Share2 aria-hidden="true" className="size-[18px]" />
-              <span>{shareLabel}</span>
-            </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+                >
+                  <Share2 aria-hidden="true" className="size-[18px]" />
+                  <span>{shareLabel}</span>
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div aria-live="polite" className="flex flex-col gap-3">
+            {metadataStatus === 'error' ? (
+              <p className="rounded-md border border-outline-variant bg-surface-low p-4 font-body text-body-md text-on-surface-variant">
+                Details for the next video could not be loaded. Playback can continue.
+              </p>
+            ) : (
+              <>
+                <span className="sr-only">Loading video details</span>
+                <div className="h-7 w-2/3 animate-pulse rounded bg-surface-container" />
+                <div className="flex items-center gap-2 pb-4">
+                  <div className="size-10 animate-pulse rounded-full bg-surface-container" />
+                  <div className="flex flex-col gap-1.5">
+                    <div className="h-4 w-32 animate-pulse rounded bg-surface-container" />
+                    <div className="h-3 w-20 animate-pulse rounded bg-surface-container" />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-        </div>
+        )}
 
         <p className="sr-only" aria-live="polite">
           {shareStatus === 'copied'
@@ -121,11 +336,14 @@ export function WatchClient({ video }: { video: VideoDetails }) {
                 : ''}
         </p>
 
-        {video.description ? (
+        {video && (video.description || chapters.length > 0) ? (
           <article className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-low p-4">
-            <p className="max-w-prose whitespace-pre-line break-words font-body text-body-md text-on-surface-variant text-pretty">
-              {video.description}
-            </p>
+            {video.description ? (
+              <p className="max-w-prose whitespace-pre-line break-words font-body text-body-md text-on-surface-variant text-pretty">
+                {video.description}
+              </p>
+            ) : null}
+            <ChaptersPanel key={video.id} chapters={chapters} onSeek={handleSeek} />
           </article>
         ) : null}
       </section>
