@@ -757,7 +757,7 @@ export function parsePlaylistPage(html: string, playlistId: string): PlaylistDet
     title,
     channelTitle,
     thumbnailUrl: thumbnailUrl ?? items[0]?.thumbnailUrl ?? null,
-    videoCount: countFromStats ?? items.length,
+    videoCount: items.length > 0 ? items.length : (countFromStats ?? 0),
     items,
   };
 }

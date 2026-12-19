@@ -4,31 +4,42 @@ import Link from 'next/link';
 import { cache } from 'react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/button';
-import { WatchClient } from '@/features/watch/WatchClient';
-import type { WatchPlaylist } from '@/lib/watch-url';
-import { getVideo, searchVideos, YouTubeError } from '@/lib/youtube';
-import { isYouTubeVideoId, normalizeSearchQuery } from '@/lib/youtube/input';
+import { WatchClient, type WatchPlaylistContext } from '@/features/watch/WatchClient';
+import { parsePlaybackMode } from '@/lib/watch-url';
+import { getPlaylist, getVideo, searchVideos, YouTubeError } from '@/lib/youtube';
+import {
+  isYouTubePlaylistId,
+  isYouTubeVideoId,
+  normalizeSearchQuery,
+} from '@/lib/youtube/input';
 
 const getVideoCached = cache(getVideo);
+const getPlaylistCached = cache(getPlaylist);
 
 type Props = {
   searchParams: Promise<{
     v?: string | string[];
     q?: string | string[];
     list?: string | string[];
+    mode?: string | string[];
   }>;
 };
+
+interface QueueResult {
+  ids: string[];
+  playlistTitle?: string;
+}
 
 function firstParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-async function loadQueueIds(query: string) {
+async function loadQueueIds(query: string): Promise<QueueResult> {
   try {
     const results = await searchVideos(query);
-    return results.map((video) => video.id);
+    return { ids: results.map((video) => video.id) };
   } catch {
-    return [];
+    return { ids: [] };
   }
 }
 
@@ -96,8 +107,11 @@ export default async function WatchPage({ searchParams }: Props) {
   const params = await searchParams;
   const videoId = firstParam(params.v);
   const query = normalizeSearchQuery(firstParam(params.q)) ?? undefined;
-  const playlist: WatchPlaylist | undefined =
-    firstParam(params.list) === 'favorites' ? 'favorites' : undefined;
+  const playlistParam = firstParam(params.list);
+  const favoritePlaylist = playlistParam === 'favorites';
+  const youtubePlaylistId =
+    !favoritePlaylist && isYouTubePlaylistId(playlistParam) ? playlistParam : undefined;
+  const mode = parsePlaybackMode(firstParam(params.mode));
 
   if (!isYouTubeVideoId(videoId)) {
     return (
@@ -108,13 +122,28 @@ export default async function WatchPage({ searchParams }: Props) {
     );
   }
 
-  const queueQuery = playlist ? undefined : query;
-  const queuePromise = queueQuery ? loadQueueIds(queueQuery) : Promise.resolve([]);
+  let queuePromise: Promise<QueueResult>;
+
+  if (favoritePlaylist) {
+    queuePromise = Promise.resolve({ ids: [] });
+  } else if (youtubePlaylistId) {
+    queuePromise = getPlaylistCached(youtubePlaylistId)
+      .then((playlist) => ({
+        ids: playlist.items.map((item) => item.videoId),
+        playlistTitle: playlist.title,
+      }))
+      .catch(() => ({ ids: [] }));
+  } else if (query) {
+    queuePromise = loadQueueIds(query);
+  } else {
+    queuePromise = Promise.resolve({ ids: [] });
+  }
+
   let video;
-  let queueIds: string[];
+  let queue: QueueResult;
 
   try {
-    [video, queueIds] = await Promise.all([getVideoCached(videoId), queuePromise]);
+    [video, queue] = await Promise.all([getVideoCached(videoId), queuePromise]);
   } catch (error) {
     if (error instanceof YouTubeError && error.code === 'not_found') {
       return (
@@ -137,12 +166,21 @@ export default async function WatchPage({ searchParams }: Props) {
     );
   }
 
+  let playlist: WatchPlaylistContext | undefined;
+
+  if (favoritePlaylist) {
+    playlist = { kind: 'favorites' };
+  } else if (youtubePlaylistId && queue.playlistTitle) {
+    playlist = { kind: 'youtube', id: youtubePlaylistId, title: queue.playlistTitle };
+  }
+
   return (
     <WatchClient
       initialVideo={video}
-      query={query}
+      query={playlist ? undefined : query}
       playlist={playlist}
-      queueIds={queueIds}
+      queueIds={queue.ids}
+      initialMode={mode}
     />
   );
 }

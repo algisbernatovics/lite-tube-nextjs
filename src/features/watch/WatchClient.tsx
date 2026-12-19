@@ -9,14 +9,21 @@ import { SaveButton } from '@/features/favorites/SaveButton';
 import { useFavorites } from '@/features/favorites/store';
 import { formatDuration, formatViewCount } from '@/lib/youtube/input';
 import type { VideoDetails } from '@/lib/youtube/types';
-import { buildWatchHref, type WatchPlaylist } from '@/lib/watch-url';
+import {
+  buildWatchHref,
+  type PlaybackMode,
+} from '@/lib/watch-url';
 import { parseChapters, type Chapter } from './chapters';
-import { getNextVideoId } from './queue';
+import { getNextTrackId, getPreviousTrackId } from './playback';
+import { PlaylistBar } from './PlaylistBar';
 import { shareOrCopy } from './share';
 import { allowIframeAutoplay, YouTubePlayerView } from './YouTubePlayer';
 
 type ShareStatus = 'idle' | 'copied' | 'shared' | 'failed';
 type MetadataStatus = 'ready' | 'loading' | 'error';
+export type WatchPlaylistContext =
+  | { kind: 'favorites' }
+  | { kind: 'youtube'; id: string; title: string };
 
 const YOUTUBE_STATE_ENDED = 0;
 
@@ -71,17 +78,21 @@ export function WatchClient({
   query,
   playlist,
   queueIds,
+  initialMode = 'none',
 }: {
   initialVideo: VideoDetails;
   query?: string;
-  playlist?: WatchPlaylist;
+  playlist?: WatchPlaylistContext;
   queueIds: string[];
+  initialMode?: PlaybackMode;
 }) {
   const [video, setVideo] = useState<VideoDetails | null>(initialVideo);
   const [currentVideoId, setCurrentVideoId] = useState(initialVideo.id);
   const [ended, setEnded] = useState(false);
   const [metadataStatus, setMetadataStatus] = useState<MetadataStatus>('ready');
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
+  const [mode, setMode] = useState<PlaybackMode>(initialMode);
+  const [shuffleOrder, setShuffleOrder] = useState<string[] | null>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
   const shareTimerRef = useRef<number | null>(null);
   const metadataRequestRef = useRef(0);
@@ -96,13 +107,52 @@ export function WatchClient({
   }, []);
 
   const effectiveQueueIds =
-    playlist === 'favorites' ? favorites.map((favorite) => favorite.id) : queueIds;
-  const nextVideoId = getNextVideoId(currentVideoId, effectiveQueueIds);
+    playlist?.kind === 'favorites' ? favorites.map((favorite) => favorite.id) : queueIds;
+  const listParam =
+    playlist?.kind === 'favorites'
+      ? 'favorites'
+      : playlist?.kind === 'youtube'
+        ? playlist.id
+        : undefined;
+  const playlistTitle =
+    playlist?.kind === 'favorites' ? 'Favorites' : playlist?.kind === 'youtube' ? playlist.title : null;
+  const playlistHref =
+    playlist?.kind === 'favorites'
+      ? '/favorites'
+      : playlist?.kind === 'youtube'
+        ? `/playlist?list=${encodeURIComponent(playlist.id)}`
+        : '/';
+  const playbackRequest = {
+    queueIds: effectiveQueueIds,
+    currentId: currentVideoId,
+    mode,
+    shuffleOrder,
+  };
+  const nextStep = getNextTrackId(playbackRequest);
+  const previousVideoId = getPreviousTrackId(playbackRequest);
+  const playlistIndex = effectiveQueueIds.indexOf(currentVideoId);
+  const positionLabel =
+    playlistIndex >= 0 ? `${playlistIndex + 1} of ${effectiveQueueIds.length}` : null;
   const chapters = video ? parseChapters(video.description) : [];
   const views = formatViewCount(video?.viewCount);
-  const backHref = playlist ? '/favorites' : query ? `/?q=${encodeURIComponent(query)}` : '/';
+  const backHref =
+    playlist?.kind === 'favorites'
+      ? '/favorites'
+      : playlist?.kind === 'youtube'
+        ? playlistHref
+        : query
+          ? `/?q=${encodeURIComponent(query)}`
+          : '/';
 
-  function loadNextVideo(targetVideoId: string, player: YouTubePlayer) {
+  function loadNextVideo(
+    targetVideoId: string,
+    player: YouTubePlayer,
+    nextShuffleOrder: string[] | null = shuffleOrder
+  ) {
+    if (nextShuffleOrder !== shuffleOrder) {
+      setShuffleOrder(nextShuffleOrder);
+    }
+
     setEnded(false);
     setShareStatus('idle');
     setCurrentVideoId(targetVideoId);
@@ -122,7 +172,7 @@ export function WatchClient({
     window.history.replaceState(
       null,
       '',
-      buildWatchHref({ videoId: targetVideoId, query, playlist })
+      buildWatchHref({ videoId: targetVideoId, query, playlist: listParam, mode })
     );
 
     const requestId = metadataRequestRef.current + 1;
@@ -158,12 +208,49 @@ export function WatchClient({
       return;
     }
 
-    if (nextVideoId) {
-      loadNextVideo(nextVideoId, player);
+    const step = getNextTrackId(playbackRequest);
+
+    if (step.videoId) {
+      loadNextVideo(step.videoId, player, step.shuffleOrder);
       return;
     }
 
     setEnded(true);
+  }
+
+  function handleNext() {
+    const player = playerRef.current;
+
+    if (!player) {
+      return;
+    }
+
+    const step = getNextTrackId(playbackRequest);
+
+    if (step.videoId) {
+      loadNextVideo(step.videoId, player, step.shuffleOrder);
+    }
+  }
+
+  function handlePrevious() {
+    const player = playerRef.current;
+
+    if (!player || !previousVideoId) {
+      return;
+    }
+
+    loadNextVideo(previousVideoId, player);
+  }
+
+  function handleModeChange(nextMode: PlaybackMode) {
+    setMode(nextMode);
+    setShuffleOrder(null);
+    setShareStatus('idle');
+    window.history.replaceState(
+      null,
+      '',
+      buildWatchHref({ videoId: currentVideoId, query, playlist: listParam, mode: nextMode })
+    );
   }
 
   function handleReplay() {
@@ -269,6 +356,20 @@ export function WatchClient({
           ) : null}
         </YouTubePlayerView>
       </section>
+
+      {playlist && playlistTitle ? (
+        <PlaylistBar
+          title={playlistTitle}
+          href={playlistHref}
+          positionLabel={positionLabel}
+          mode={mode}
+          onModeChange={handleModeChange}
+          onPrevious={handlePrevious}
+          onNext={handleNext}
+          canPrevious={previousVideoId !== null}
+          canNext={nextStep.videoId !== null}
+        />
+      ) : null}
 
       <section className="flex flex-col gap-4 pt-1">
         {video ? (

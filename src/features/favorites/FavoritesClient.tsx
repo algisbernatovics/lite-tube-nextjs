@@ -1,6 +1,6 @@
 'use client';
 
-import { HeartCrack, X } from 'lucide-react';
+import { HeartCrack, Play, X } from 'lucide-react';
 import Link from 'next/link';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/button';
@@ -22,13 +22,22 @@ export function FavoritesClient() {
         </div>
 
         {favorites.length > 0 ? (
-          <button
-            type="button"
-            onClick={clearFavorites}
-            className={buttonStyles({ variant: 'secondary', size: 'sm' })}
-          >
-            Clear all
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={buildWatchHref({ videoId: favorites[0].id, playlist: 'favorites' })}
+              className={buttonStyles({ variant: 'primary' })}
+            >
+              <Play aria-hidden="true" className="size-[18px] fill-current" />
+              Play all
+            </Link>
+            <button
+              type="button"
+              onClick={clearFavorites}
+              className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+            >
+              Clear all
+            </button>
+          </div>
         ) : null}
       </div>
 
