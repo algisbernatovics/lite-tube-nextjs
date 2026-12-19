@@ -45,6 +45,8 @@ type NextRequestInit = RequestInit & { next?: { revalidate?: number } };
 export interface YouTubeServiceOptions {
   apiKey?: string;
   fetchImpl?: typeof fetch;
+  apiBaseUrl?: string;
+  webOrigin?: string;
 }
 
 async function fetchWithTimeout(
@@ -85,10 +87,11 @@ async function fetchJson(
 
 async function searchWithApi(
   fetchImpl: typeof fetch,
+  apiBaseUrl: string,
   apiKey: string,
   query: string
 ): Promise<SearchVideo[]> {
-  const searchUrl = new URL(`${API_BASE_URL}/search`);
+  const searchUrl = new URL(`${apiBaseUrl}/search`);
   searchUrl.searchParams.set('part', 'snippet');
   searchUrl.searchParams.set('q', query);
   searchUrl.searchParams.set('type', 'video');
@@ -104,7 +107,7 @@ async function searchWithApi(
   }
 
   try {
-    const videosUrl = new URL(`${API_BASE_URL}/videos`);
+    const videosUrl = new URL(`${apiBaseUrl}/videos`);
     videosUrl.searchParams.set('part', 'contentDetails');
     videosUrl.searchParams.set('id', results.map((video) => video.id).join(','));
     videosUrl.searchParams.set('key', apiKey);
@@ -124,9 +127,10 @@ async function searchWithApi(
 
 async function searchWithScrape(
   fetchImpl: typeof fetch,
+  webOrigin: string,
   query: string
 ): Promise<SearchVideo[]> {
-  const url = new URL(`${YOUTUBE_ORIGIN}/results`);
+  const url = new URL(`${webOrigin}/results`);
   url.searchParams.set('search_query', query);
 
   const response = await fetchWithTimeout(fetchImpl, url, {
@@ -157,10 +161,11 @@ async function searchWithScrape(
 
 async function getVideoWithOEmbed(
   fetchImpl: typeof fetch,
+  webOrigin: string,
   videoId: string
 ): Promise<VideoDetails> {
-  const url = new URL(`${YOUTUBE_ORIGIN}/oembed`);
-  url.searchParams.set('url', `${YOUTUBE_ORIGIN}/watch?v=${videoId}`);
+  const url = new URL(`${webOrigin}/oembed`);
+  url.searchParams.set('url', `${webOrigin}/watch?v=${videoId}`);
   url.searchParams.set('format', 'json');
 
   const response = await fetchWithTimeout(fetchImpl, url, {
@@ -196,6 +201,8 @@ async function getVideoWithOEmbed(
 export function createYouTubeService(options: YouTubeServiceOptions = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const apiKey = options.apiKey?.trim() || undefined;
+  const apiBaseUrl = (options.apiBaseUrl ?? API_BASE_URL).replace(/\/+$/, '');
+  const webOrigin = (options.webOrigin ?? YOUTUBE_ORIGIN).replace(/\/+$/, '');
 
   async function searchVideos(rawQuery: string): Promise<SearchVideo[]> {
     const query = normalizeSearchQuery(rawQuery);
@@ -209,13 +216,13 @@ export function createYouTubeService(options: YouTubeServiceOptions = {}) {
 
     if (apiKey) {
       try {
-        return await searchWithApi(fetchImpl, apiKey, query);
+        return await searchWithApi(fetchImpl, apiBaseUrl, apiKey, query);
       } catch {
         // Fall through to the public search page when the API is unavailable.
       }
     }
 
-    return searchWithScrape(fetchImpl, query);
+    return searchWithScrape(fetchImpl, webOrigin, query);
   }
 
   async function getVideo(videoId: string): Promise<VideoDetails> {
@@ -224,7 +231,7 @@ export function createYouTubeService(options: YouTubeServiceOptions = {}) {
     }
 
     if (apiKey) {
-      const url = new URL(`${API_BASE_URL}/videos`);
+      const url = new URL(`${apiBaseUrl}/videos`);
       url.searchParams.set('part', 'snippet,contentDetails,statistics');
       url.searchParams.set('id', videoId);
       url.searchParams.set('key', apiKey);
@@ -247,7 +254,7 @@ export function createYouTubeService(options: YouTubeServiceOptions = {}) {
       }
     }
 
-    return getVideoWithOEmbed(fetchImpl, videoId);
+    return getVideoWithOEmbed(fetchImpl, webOrigin, videoId);
   }
 
   return { searchVideos, getVideo };
