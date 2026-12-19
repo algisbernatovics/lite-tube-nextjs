@@ -130,6 +130,15 @@ function collectByKey(value: unknown, key: string, results: unknown[] = []): unk
   return results;
 }
 
+function isYouTubeThumbnailUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'i.ytimg.com';
+  } catch {
+    return false;
+  }
+}
+
 function bestThumbnailUrl(value: unknown): string | null {
   if (!Array.isArray(value)) {
     return null;
@@ -138,7 +147,7 @@ function bestThumbnailUrl(value: unknown): string | null {
   for (let index = value.length - 1; index >= 0; index -= 1) {
     const url = nonEmptyString(recordField(value[index], 'url'));
 
-    if (url) {
+    if (url && isYouTubeThumbnailUrl(url)) {
       return url;
     }
   }
@@ -197,7 +206,7 @@ function thumbnailFromSnippet(snippet: unknown, videoId: string) {
   for (const size of ['maxres', 'standard', 'high', 'medium', 'default']) {
     const url = nonEmptyString(recordField(recordField(thumbnails, size), 'url'));
 
-    if (url) {
+    if (url && isYouTubeThumbnailUrl(url)) {
       return url;
     }
   }
@@ -317,12 +326,16 @@ export function parseOEmbedVideo(payload: unknown, videoId: string): VideoDetail
     return null;
   }
 
+  const thumbnailUrl = nonEmptyString(recordField(payload, 'thumbnail_url'));
+
   return {
     id: videoId,
     title,
     channelTitle,
     thumbnailUrl:
-      nonEmptyString(recordField(payload, 'thumbnail_url')) ?? youtubeThumbnailUrl(videoId),
+      thumbnailUrl && isYouTubeThumbnailUrl(thumbnailUrl)
+        ? thumbnailUrl
+        : youtubeThumbnailUrl(videoId),
     description: '',
     durationSeconds: null,
     viewCount: null,

@@ -80,6 +80,21 @@ describe('parseSearchPage', () => {
     expect(parseSearchPage(html)).toHaveLength(1);
   });
 
+  it('falls back to the YouTube thumbnail host for untrusted thumbnail URLs', () => {
+    const html = searchPage({
+      videoRenderer: {
+        videoId: VIDEO_ID,
+        title: { simpleText: 'Video' },
+        ownerText: { simpleText: 'Channel' },
+        thumbnail: { thumbnails: [{ url: 'https://example.com/thumb.jpg' }] },
+      },
+    });
+
+    expect(parseSearchPage(html)[0]?.thumbnailUrl).toBe(
+      `https://i.ytimg.com/vi/${VIDEO_ID}/hqdefault.jpg`
+    );
+  });
+
   it('returns an empty list for pages without initial data', () => {
     expect(parseSearchPage('<html></html>')).toEqual([]);
   });

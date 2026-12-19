@@ -46,7 +46,8 @@ export async function FeedScreen({
   baseHeading: string;
 }) {
   const normalized = normalizeSearchQuery(rawQuery);
-  const hasInvalidQuery = rawQuery !== undefined && normalized === null;
+  const hasInvalidQuery =
+    typeof rawQuery === 'string' && rawQuery.trim().length > 0 && normalized === null;
   const activeQuery = normalized ?? baseQuery;
   const heading = normalized ? `Results for "${normalized}"` : baseHeading;
 

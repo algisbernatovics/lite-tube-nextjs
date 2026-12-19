@@ -45,6 +45,10 @@ test('searches the feed and persists the theme', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Results for "lofi"' })).toBeVisible();
   await expect(page.getByText('2 videos')).toBeVisible();
   await expect(page.getByRole('link', { name: /Late Night Vinyl Sessions/ })).toBeVisible();
+
+  await page.goto('/?q=');
+  await expect(page.getByRole('heading', { level: 1, name: 'Trending Music' })).toBeVisible();
+  await expect(page.getByText('3 videos')).toBeVisible();
 });
 
 test('saves a video to favorites, keeps it after reload, and removes it', async ({ page }) => {
