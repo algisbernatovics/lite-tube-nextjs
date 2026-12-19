@@ -1,7 +1,19 @@
-export default function HomePage() {
+import { FeedScreen } from '@/features/videos/FeedScreen';
+
+type Props = {
+  searchParams: Promise<{ q?: string | string[] }>;
+};
+
+export default async function HomePage({ searchParams }: Props) {
+  const params = await searchParams;
+  const rawQuery = Array.isArray(params.q) ? params.q[0] : params.q;
+
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <h1 className="font-headline text-headline-lg text-on-surface">Trending Music</h1>
-    </div>
+    <FeedScreen
+      rawQuery={rawQuery}
+      basePath="/"
+      baseQuery="trending music"
+      baseHeading="Trending Music"
+    />
   );
 }
