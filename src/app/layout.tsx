@@ -1,6 +1,28 @@
 import type { Metadata } from 'next';
+import { Alata, Instrument_Sans, Spline_Sans_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { THEME_BOOTSTRAP_SCRIPT } from '@/features/theme/theme-script';
 import './globals.css';
+
+const alata = Alata({
+  weight: '400',
+  subsets: ['latin'],
+  variable: '--font-alata',
+  display: 'swap',
+});
+
+const instrumentSans = Instrument_Sans({
+  subsets: ['latin'],
+  variable: '--font-instrument',
+  display: 'swap',
+});
+
+const splineSansMono = Spline_Sans_Mono({
+  weight: '500',
+  subsets: ['latin'],
+  variable: '--font-spline-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'LiteTube',
@@ -9,8 +31,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html
+      lang="en"
+      className={`dark ${alata.variable} ${instrumentSans.variable} ${splineSansMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+      </head>
+      <body className="bg-surface font-body text-on-surface">{children}</body>
     </html>
   );
 }

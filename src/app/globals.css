@@ -1,1 +1,147 @@
 @import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: dark;
+  --primary: #ff544c;
+  --on-primary: #1c0404;
+  --primary-container: #3b1214;
+  --on-primary-container: #ffdad6;
+  --secondary: #9ca3b2;
+  --on-secondary: #13151b;
+  --surface: #0e1015;
+  --on-surface: #f3f4f6;
+  --surface-low: #15171f;
+  --surface-container: #1b1e28;
+  --surface-high: #242836;
+  --on-surface-variant: #9ca3af;
+  --outline: #6b7280;
+  --outline-variant: #262a36;
+  --error: #ffb4ab;
+  --on-error: #690005;
+}
+
+:root.light {
+  color-scheme: light;
+  --primary: #b7131a;
+  --on-primary: #ffffff;
+  --primary-container: #ffdad6;
+  --on-primary-container: #410002;
+  --secondary: #4a505c;
+  --on-secondary: #ffffff;
+  --surface: #f8f9fb;
+  --on-surface: #111318;
+  --surface-low: #f1f3f7;
+  --surface-container: #e8ecf2;
+  --surface-high: #dfe4ec;
+  --on-surface-variant: #525866;
+  --outline: #727887;
+  --outline-variant: #d1d6e0;
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+}
+
+@theme inline {
+  --font-headline: var(--font-alata), sans-serif;
+  --font-title: var(--font-instrument), sans-serif;
+  --font-body: var(--font-instrument), sans-serif;
+  --font-label: var(--font-instrument), sans-serif;
+  --font-mono: var(--font-spline-mono), monospace;
+
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-surface: var(--surface);
+  --color-surface-low: var(--surface-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-high: var(--surface-high);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --text-headline-lg: 28px;
+  --text-headline-lg--line-height: 36px;
+  --text-headline-lg--letter-spacing: -0.3px;
+  --text-headline-lg--font-weight: 400;
+
+  --text-headline-md: 22px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.2px;
+  --text-headline-md--font-weight: 400;
+
+  --text-title-lg: 18px;
+  --text-title-lg--line-height: 24px;
+  --text-title-lg--letter-spacing: -0.1px;
+  --text-title-lg--font-weight: 600;
+
+  --text-title-md: 15px;
+  --text-title-md--line-height: 21px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-md--font-weight: 600;
+
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--font-weight: 500;
+}
+
+@layer base {
+  html {
+    background-color: var(--surface);
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--primary-container);
+    color: var(--on-primary-container);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
