@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Alata, Instrument_Sans, Spline_Sans_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { AppShell } from '@/components/layout/AppShell';
 import { THEME_BOOTSTRAP_SCRIPT } from '@/features/theme/theme-script';
 import './globals.css';
 
@@ -39,7 +40,15 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
       </head>
-      <body className="bg-surface font-body text-on-surface">{children}</body>
+      <body className="bg-surface font-body text-on-surface">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:font-label focus:text-label-lg focus:text-on-primary"
+        >
+          Skip to main content
+        </a>
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }
