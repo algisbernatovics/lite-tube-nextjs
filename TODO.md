@@ -10,6 +10,6 @@
 
 ## Google discoverability
 
-- [ ] Submit `https://ltube.vercel.app/sitemap.xml` in Google Search Console
-- [ ] Request indexing for `/`, `/trending`, `/about`, a playlist page, and a watch page
+- [x] Submit `https://ltube.vercel.app/sitemap.xml` in Google Search Console (resubmitted 2026-12-20; 3 pages discovered)
+- [ ] Request indexing for `/`, `/trending`, `/about`, a playlist page, and a watch page (daily quota exceeded 2026-12-20; retry next day)
 - [ ] Recheck indexing and impressions in Search Console after Google recrawls
