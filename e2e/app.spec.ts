@@ -116,6 +116,107 @@ test('migrates favorites saved by the previous LiteTube version', async ({ page 
   await expect(page.getByRole('link', { name: /Morning Acoustic/ })).toBeVisible();
 });
 
+test('discovers a playlist, opens it, and keeps playlist context on watch', async ({ page }) => {
+  await page.goto('/?q=lxst');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Results for "lxst"' })).toBeVisible();
+  await expect(page.getByText('2 playlists · 3 videos')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Playlists' })).toBeVisible();
+
+  const playlistCard = page.getByRole('link', { name: /LXST CXNTURY — Kolekcija/ });
+  await expect(playlistCard).toHaveAttribute('href', '/playlist?list=PLtest0000000001');
+  await playlistCard.click();
+
+  await expect(page).toHaveURL(/\/playlist\?list=PLtest0000000001$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'LXST CXNTURY — Kolekcija' })
+  ).toBeVisible();
+
+  await page.getByRole('link', { name: 'Play all' }).click();
+  await expect(page).toHaveURL(/\/watch\?v=vidTrend001&list=PLtest0000000001$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Midnight Drive Mix' })).toBeVisible();
+
+  const bar = page.getByRole('region', { name: 'Playlist playback controls' });
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'LXST CXNTURY — Kolekcija' })).toBeVisible();
+  await expect(bar.getByText('1 of 3')).toBeVisible();
+
+  await bar.getByRole('button', { name: 'Repeat' }).click();
+  await expect(bar.getByRole('button', { name: 'Repeat' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/mode=repeat$/);
+
+  await bar.getByRole('button', { name: 'Shuffle' }).click();
+  await expect(bar.getByRole('button', { name: 'Shuffle' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/mode=shuffle$/);
+});
+
+test('redirects a pasted YouTube playlist URL to the playlist page', async ({ page }) => {
+  await page.goto('/');
+  const search = page.getByRole('searchbox', { name: 'Search videos' });
+  await search.fill('https://www.youtube.com/playlist?list=PLtest0000000001');
+  await search.press('Enter');
+
+  await expect(page).toHaveURL(/\/playlist\?list=PLtest0000000001$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'LXST CXNTURY — Kolekcija' })
+  ).toBeVisible();
+});
+
+test('plays favorites as a playlist and changes its playback mode', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'litetube:favorites:v1',
+      JSON.stringify([
+        {
+          id: 'vidLofi0001',
+          title: 'Late Night Vinyl Sessions',
+          channelTitle: 'Music Hunter',
+          thumbnailUrl: 'https://i.ytimg.com/vi/vidLofi0001/hqdefault.jpg',
+          durationSeconds: 4328,
+        },
+        {
+          id: 'vidLofi0002',
+          title: 'Morning Acoustic',
+          channelTitle: 'Morning Serenity',
+          thumbnailUrl: 'https://i.ytimg.com/vi/vidLofi0002/hqdefault.jpg',
+          durationSeconds: 2480,
+        },
+      ])
+    );
+  });
+
+  await page.goto('/favorites');
+  const playAll = page.getByRole('link', { name: 'Play all' });
+  await expect(playAll).toHaveAttribute('href', '/watch?v=vidLofi0001&list=favorites');
+  await playAll.click();
+
+  await expect(page).toHaveURL(/\/watch\?v=vidLofi0001&list=favorites$/);
+  const bar = page.getByRole('region', { name: 'Playlist playback controls' });
+  await expect(bar.getByRole('link', { name: 'Favorites' })).toHaveAttribute('href', '/favorites');
+  await expect(bar.getByText('1 of 2')).toBeVisible();
+
+  await bar.getByRole('button', { name: 'Shuffle' }).click();
+  await expect(page).toHaveURL(/mode=shuffle$/);
+  await expect(bar.getByRole('button', { name: 'Shuffle' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('shows the founder story on the about page', async ({ page }) => {
+  await page.goto('/about');
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Built by Aļģis Bernatovičs' })
+  ).toBeVisible();
+  await expect(page.getByText(/too many ads and too much clutter/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute(
+    'href',
+    'https://github.com/algisbernatovics'
+  );
+  await expect(page.getByRole('link', { name: 'LinkedIn', exact: true })).toHaveAttribute(
+    'href',
+    'https://www.linkedin.com/in/algisbernatovics'
+  );
+});
+
 test.describe('mobile layout', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

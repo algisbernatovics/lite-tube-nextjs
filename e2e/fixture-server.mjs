@@ -52,6 +52,21 @@ const VIDEOS = [
   },
 ];
 
+const PLAYLISTS = [
+  {
+    id: 'PLtest0000000001',
+    title: 'LXST CXNTURY — Kolekcija',
+    channelTitle: 'LXST CXNTURY',
+    videoIds: ['vidTrend001', 'vidTrend002', 'vidTrend003'],
+  },
+  {
+    id: 'PLtest0000000002',
+    title: 'Night Drive Archive',
+    channelTitle: 'Phonk Archive',
+    videoIds: ['vidLofi0001', 'vidLofi0002'],
+  },
+];
+
 function thumbnail(videoId) {
   return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 }
@@ -70,14 +85,39 @@ function searchVideos(query) {
   return VIDEOS.filter((video) => video.id.startsWith('vidTrend'));
 }
 
+function searchPlaylists(query) {
+  return query.toLowerCase().includes('lxst') ? PLAYLISTS : [];
+}
+
+function playlistItems(playlist) {
+  return playlist.videoIds
+    .map((videoId) => VIDEOS.find((video) => video.id === videoId))
+    .filter(Boolean);
+}
+
 function searchItem(video) {
   return {
-    id: { videoId: video.id },
+    id: { kind: 'youtube#video', videoId: video.id },
     snippet: {
       title: video.title,
       channelTitle: video.channelTitle,
       thumbnails: {
         high: { url: thumbnail(video.id) },
+      },
+    },
+  };
+}
+
+function playlistSearchItem(playlist) {
+  const cover = playlistItems(playlist)[0];
+
+  return {
+    id: { kind: 'youtube#playlist', playlistId: playlist.id },
+    snippet: {
+      title: playlist.title,
+      channelTitle: playlist.channelTitle,
+      thumbnails: {
+        high: { url: thumbnail(cover?.id ?? 'vidTrend001') },
       },
     },
   };
@@ -116,18 +156,96 @@ function sendHtml(response, html) {
   response.end(html);
 }
 
-function scrapePage(query) {
-  const renderers = searchVideos(query).map((video) => ({
-    videoRenderer: {
-      videoId: video.id,
-      title: { simpleText: video.title },
-      ownerText: { simpleText: video.channelTitle },
-      lengthText: { simpleText: '1:02:03' },
-      thumbnail: { thumbnails: [{ url: thumbnail(video.id) }] },
-    },
-  }));
+function scrapeSearchPage(query) {
+  const contents = [
+    ...searchPlaylists(query).map((playlist) => ({
+      lockupViewModel: {
+        contentId: playlist.id,
+        contentType: 'LOCKUP_CONTENT_TYPE_PLAYLIST',
+        contentImage: {
+          collectionThumbnailViewModel: {
+            primaryThumbnail: {
+              thumbnailViewModel: {
+                image: {
+                  sources: [{ url: thumbnail(playlist.videoIds[0] ?? 'vidTrend001') }],
+                },
+              },
+            },
+          },
+        },
+        metadata: {
+          lockupMetadataViewModel: {
+            title: { content: playlist.title },
+            metadata: {
+              contentMetadataViewModel: {
+                metadataRows: [
+                  {
+                    metadataParts: [
+                      { text: { content: playlist.channelTitle } },
+                      { text: { content: 'Playlist' } },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    })),
+    ...searchVideos(query).map((video) => ({
+      videoRenderer: {
+        videoId: video.id,
+        title: { simpleText: video.title },
+        ownerText: { simpleText: video.channelTitle },
+        lengthText: { simpleText: '1:02:03' },
+        thumbnail: { thumbnails: [{ url: thumbnail(video.id) }] },
+      },
+    })),
+  ];
 
-  return `<html><script>var ytInitialData = ${JSON.stringify({ contents: renderers })};</script></html>`;
+  return `<html><script>var ytInitialData = ${JSON.stringify({ contents })};</script></html>`;
+}
+
+function scrapePlaylistPage(playlist) {
+  const videos = playlistItems(playlist);
+  const first = videos[0];
+
+  const data = {
+    metadata: { playlistMetadataRenderer: { title: playlist.title } },
+    sidebar: {
+      playlistSidebarPrimaryInfoRenderer: {
+        thumbnailRenderer: {
+          playlistVideoThumbnailRenderer: {
+            thumbnail: {
+              thumbnails: [{ url: thumbnail(first?.id ?? 'vidTrend001') }],
+            },
+          },
+        },
+        title: { runs: [{ text: playlist.title }] },
+        stats: [{ runs: [{ text: String(videos.length) }, { text: ' videos' }] }],
+      },
+      playlistSidebarSecondaryInfoRenderer: {
+        videoOwner: {
+          videoOwnerRenderer: { title: { runs: [{ text: playlist.channelTitle }] } },
+        },
+      },
+    },
+    list: {
+      playlistVideoListRenderer: {
+        contents: videos.map((video) => ({
+          playlistVideoRenderer: {
+            videoId: video.id,
+            title: { runs: [{ text: video.title }] },
+            shortBylineText: { runs: [{ text: video.channelTitle }] },
+            lengthText: { simpleText: '2:00' },
+            thumbnail: { thumbnails: [{ url: thumbnail(video.id) }] },
+          },
+        })),
+      },
+    },
+  };
+
+  return `<html><script>var ytInitialData = ${JSON.stringify(data)};</script></html>`;
 }
 
 const server = http.createServer((request, response) => {
@@ -140,7 +258,20 @@ const server = http.createServer((request, response) => {
   }
 
   if (url.pathname === '/results') {
-    sendHtml(response, scrapePage(url.searchParams.get('search_query') ?? ''));
+    sendHtml(response, scrapeSearchPage(url.searchParams.get('search_query') ?? ''));
+    return;
+  }
+
+  if (url.pathname === '/playlist') {
+    const playlist = PLAYLISTS.find((item) => item.id === url.searchParams.get('list'));
+
+    if (!playlist) {
+      response.writeHead(404);
+      response.end('not found');
+      return;
+    }
+
+    sendHtml(response, scrapePlaylistPage(playlist));
     return;
   }
 
@@ -168,9 +299,15 @@ const server = http.createServer((request, response) => {
       return;
     }
 
-    sendJson(response, 200, {
-      items: searchVideos(url.searchParams.get('q') ?? '').map(searchItem),
-    });
+    const query = url.searchParams.get('q') ?? '';
+    const type = url.searchParams.get('type') ?? 'video';
+    const items = searchVideos(query).map(searchItem);
+
+    if (type.includes('playlist')) {
+      items.push(...searchPlaylists(query).map(playlistSearchItem));
+    }
+
+    sendJson(response, 200, { items });
     return;
   }
 
@@ -195,6 +332,68 @@ const server = http.createServer((request, response) => {
     }
 
     sendJson(response, 200, { items: matches.map(videoItem) });
+    return;
+  }
+
+  if (url.pathname === '/youtube/v3/playlists') {
+    if (url.searchParams.get('key') !== API_KEY) {
+      sendJson(response, 403, { error: { message: 'Invalid API key' } });
+      return;
+    }
+
+    const part = url.searchParams.get('part') ?? '';
+    const ids = (url.searchParams.get('id') ?? '').split(',').filter(Boolean);
+    const matches = PLAYLISTS.filter((playlist) => ids.includes(playlist.id));
+
+    if (!part.includes('snippet')) {
+      sendJson(response, 200, {
+        items: matches.map((playlist) => ({
+          id: playlist.id,
+          contentDetails: { itemCount: playlist.videoIds.length },
+        })),
+      });
+      return;
+    }
+
+    sendJson(response, 200, {
+      items: matches.map((playlist) => ({
+        id: playlist.id,
+        snippet: {
+          title: playlist.title,
+          channelTitle: playlist.channelTitle,
+          thumbnails: { high: { url: thumbnail(playlist.videoIds[0] ?? 'vidTrend001') } },
+        },
+        contentDetails: { itemCount: playlist.videoIds.length },
+      })),
+    });
+    return;
+  }
+
+  if (url.pathname === '/youtube/v3/playlistItems') {
+    if (url.searchParams.get('key') !== API_KEY) {
+      sendJson(response, 403, { error: { message: 'Invalid API key' } });
+      return;
+    }
+
+    const playlist = PLAYLISTS.find(
+      (item) => item.id === url.searchParams.get('playlistId')
+    );
+
+    if (!playlist) {
+      sendJson(response, 200, { items: [] });
+      return;
+    }
+
+    sendJson(response, 200, {
+      items: playlistItems(playlist).map((video) => ({
+        snippet: {
+          title: video.title,
+          videoOwnerChannelTitle: video.channelTitle,
+          thumbnails: { medium: { url: thumbnail(video.id) } },
+        },
+        contentDetails: { videoId: video.id },
+      })),
+    });
     return;
   }
 
