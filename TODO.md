@@ -4,7 +4,7 @@
 
 - [x] Review the public repo, README, screenshots, About page, and live app
 - [x] Add LiteTube to the GitHub profile README Selected projects table (2026-12-20, `algisbernatovics` commit `e16f95d`, placed #2 with title normalization and reorder)
-- [x] Pin LiteTube on the GitHub profile — done 2026-12-20 (AI Snake unpinned; pins: lite-tube-nextjs, rick-and-morty-nextjs, llama-server, hw-monitor-widget, nginx-config-manager, coding-challenges)
+- [x] Pin LiteTube on the GitHub profile — done 2026-12-20; final pins: lite-tube-nextjs, rick-and-morty-nextjs, llama-server, hw-monitor-widget (AI Snake, nginx-config-manager and coding-challenges unpinned)
 - [x] Add LiteTube to LinkedIn Projects and Featured — done 2026-12-20 (Projects: LiteTube, HW Monitor Widget, Rick and Morty Explorer; Featured: LiteTube, Rick and Morty Explorer, CV; 4th GitHub card)
 - [x] CV v19 (2026-12-20): LiteTube added; earlier roles compressed; explicit Live/Source lines; GitHub, LinkedIn, cv.lv and CVmarket updated to v19
 - [x] Keep the CV tracking list in `~/Github/cv/docs/linkedin-todo.md` in sync
