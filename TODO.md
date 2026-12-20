@@ -2,11 +2,13 @@
 
 ## Portfolio follow-up
 
-- [ ] Review the public repo, README, screenshots, About page, and live app
-- [ ] Add LiteTube to the GitHub profile README Selected projects table (consider pinning the repo)
-- [ ] Add LiteTube to LinkedIn Projects or Featured, and optionally a short post with links in the first comment
-- [ ] Add LiteTube to the next CV revision and re-export the PDF
-- [ ] Keep the CV tracking list in `~/Github/cv/docs/linkedin-todo.md` in sync
+- [x] Review the public repo, README, screenshots, About page, and live app
+- [x] Add LiteTube to the GitHub profile README Selected projects table (2026-12-20, `algisbernatovics` commit `e16f95d`, placed #2 with title normalization and reorder)
+- [ ] Pin LiteTube on the GitHub profile — swap out the AI Snake pin (manual GitHub UI; no API mutation for profile pins)
+- [ ] Add LiteTube to LinkedIn Projects and Featured (manual — no LinkedIn session in Chrome on this machine)
+- [x] CV decision: keep CV at v18 for now; revisit LiteTube for a future CV only if targeting Next.js/frontend roles and it fits on one page
+- [x] Keep the CV tracking list in `~/Github/cv/docs/linkedin-todo.md` in sync
+- [x] Standalone LiteTube post: skipped for now; revisit after Post 2 (llama-server) is published
 
 ## Google discoverability
 
